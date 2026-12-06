@@ -53,7 +53,7 @@ public final class CoordinationDemoApplication {
 
     private static void print(Entry entry) {
         String operation = switch (entry.kind()) {
-            case START -> entry.userId();
+            case START, UPDATE_PARAMETER -> entry.userId();
             case ACTION -> entry.userId() + " " + entry.actionId();
             case EVENT -> entry.eventName() + " source=" + entry.sourceId() + " parentId=" + entry.parentId();
         };

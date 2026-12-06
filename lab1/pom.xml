@@ -94,6 +94,18 @@
 
     <profiles>
         <profile>
+            <id>tor</id>
+            <properties>
+                <application.mainClass>ru.moipis.workflow.demo.TorDemoApplication</application.mainClass>
+            </properties>
+        </profile>
+        <profile>
+            <id>web-3-2</id>
+            <properties>
+                <application.mainClass>ru.moipis.workflow.web.TorWebApplication</application.mainClass>
+            </properties>
+        </profile>
+        <profile>
             <id>task-3-1-1</id>
             <properties>
                 <application.mainClass>ru.moipis.workflow.demo.Task311DemoApplication</application.mainClass>

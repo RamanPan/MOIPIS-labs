@@ -139,6 +139,20 @@ public final class TemplateCatalogService {
      * Проверяет роли, состояния, действия, предикаты и ссылки из переходов шаблона.
      * Для предиката связанного процесса также проверяет оператор сравнения и значение.
      */
+    public Map<String, ProcessTemplate> templatesByClass(List<ProcessTemplate> templates,
+                                                        List<String> classIds, boolean inherit) {
+        Map<String, ProcessTemplate> own = new java.util.HashMap<>();
+        templates.forEach(template -> own.put(template.classId(), template));
+        if (!inherit) return Map.copyOf(own);
+        Map<String, ProcessTemplate> effective = new java.util.HashMap<>(own);
+        for (String id : classIds) {
+            if (own.containsKey(id)) continue;
+            classes.getAncestors(id).stream().map(ancestor -> own.get(ancestor.id()))
+                    .filter(java.util.Objects::nonNull).findFirst().ifPresent(template -> effective.put(id, template));
+        }
+        return Map.copyOf(effective);
+    }
+
     private void validateReferences(ProcessTemplate template, Set<String> roleIds) {
         Set<String> parameterIds = classes.getEffectiveParameters(template.classId()).keySet();
         Set<String> actionIds = indexById(template.actions(), ActionDefinition::id, "Action").keySet();
@@ -147,10 +161,12 @@ public final class TemplateCatalogService {
         requireReferences(template.createRoles(), roleIds, "create roles of template " + template.id());
         for (PredicateDefinition predicate : predicates.values()) {
             if (predicate.relatedProcess() != null) {
-                if (predicate.classId() != null || predicate.parameterId() != null
-                        || !("=".equals(predicate.operator()) || "!=".equals(predicate.operator()))
+                boolean parameter = "parameter".equals(predicate.relatedProcess().field());
+                if (predicate.classId() != null || predicate.parameterId() != null || (parameter
+                        ? !Set.of("filled", "in_range", "=", "!=", "<", "<=", ">", ">=").contains(predicate.operator())
+                        : (!("=".equals(predicate.operator()) || "!=".equals(predicate.operator()))
                         || predicate.value() == null || !predicate.value().isTextual()
-                        || predicate.value().textValue().isBlank()) {
+                        || predicate.value().textValue().isBlank()))) {
                     throw new IllegalArgumentException("Invalid related process predicate: " + predicate.id());
                 }
             } else if (predicate.classId() != null) {
@@ -172,6 +188,7 @@ public final class TemplateCatalogService {
             requireReference(transition.from(), states.keySet(), "source state in template " + template.id());
             requireReference(transition.to(), states.keySet(), "target state in template " + template.id());
             requireReference(transition.action(), actionIds, "action in template " + template.id());
+            requireReferences(transition.roles(), roleIds, "roles of transition " + transition.action());
             validateCondition(transition.condition(), predicates.keySet(), template.id());
         }
         for (EventTransitionDefinition transition : template.eventTransitions()) {
@@ -243,7 +260,7 @@ public final class TemplateCatalogService {
                         state.terminal(), copySet(state.roles()), state.editParameters())).toList(),
                 template.transitions().stream().map(transition -> new TransitionDefinition(transition.from(),
                         transition.action(), transition.to(), copyCondition(transition.condition()),
-                        transition.emit())).toList(),
+                        transition.emit(), transition.roles())).toList(),
                 template.eventTransitions().stream().map(transition -> new EventTransitionDefinition(transition.from(),
                         transition.event(), transition.sourceLink(), transition.to(), copyCondition(transition.condition()),
                         transition.emit())).toList());

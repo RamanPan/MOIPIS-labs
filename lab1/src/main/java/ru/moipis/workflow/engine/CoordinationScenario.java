@@ -19,7 +19,21 @@ import java.util.Objects;
 import java.util.function.UnaryOperator;
 
 /** Исходные данные лабораторного сценария: каталог моделей и готовые объекты. */
-public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> objects) {
+public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> objects, boolean inheritTemplates,
+                                   CompositionIndex.Definition composition, List<MetadataField> metadataFields) {
+    public record MetadataField(String id, String title, String type, List<String> actions) {}
+
+    public CoordinationScenario {
+        metadataFields = metadataFields == null ? List.of() : List.copyOf(metadataFields);
+    }
+
+    public CoordinationScenario(StoreData catalog, List<ConfiguredObject> objects) {
+        this(catalog, objects, false, null, List.of());
+    }
+
+    public static CoordinationScenario tor() throws IOException {
+        return resource("/seed/tor-3-2.json");
+    }
     /** Читает сценарий из JSON, сохраняя точность дробных значений параметров. */
     public static CoordinationScenario read(InputStream input) throws IOException {
         return new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -42,7 +56,11 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
 
     /** Открывает сеанс 3-1-2 с поддержкой связанных процессов и событий. */
     public CoordinationSession open(Path log) throws IOException {
-        return open(new CoordinationJournal(log), false).session();
+        return open(new CoordinationJournal(log));
+    }
+
+    CoordinationSession open(CoordinationJournal journal) throws IOException {
+        return open(journal, false).session();
     }
 
     /** Открывает сеанс 3-1-1 и возвращает обработчик JSON-команд для консоли и HTTP. */
@@ -60,7 +78,8 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
      */
     private Opened open(CoordinationJournal journal, boolean task311) throws IOException {
         CatalogService classes = new CatalogService(catalog.classes());
-        var templates = new TemplateCatalogService(classes, new CatalogSnapshot(catalog), task311).getTemplates();
+        var templateCatalog = new TemplateCatalogService(classes, new CatalogSnapshot(catalog), task311);
+        var templates = templateCatalog.getTemplates();
         if (task311) {
             for (var template : templates) {
                 if (!template.eventTransitions().isEmpty()
@@ -74,7 +93,7 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
         for (ConfiguredObject source : objects) {
             ConfiguredObject object = source;
             var parameters = classes.getEffectiveParameters(object.classId());
-            if (task311) {
+            if (task311 || inheritTemplates) {
                 var values = ParameterValues.copy(source.values());
                 parameters.forEach((id, definition) -> {
                     if (definition.defaultValue() != null) {
@@ -99,8 +118,12 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
                 }
             });
         }
+        var compositionIndex = new CompositionIndex(composition, indexed, classes);
+        var effectiveTemplates = templateCatalog.templatesByClass(templates,
+                catalog.classes().stream().map(c -> c.id()).toList(), inheritTemplates);
         return new Opened(List.copyOf(indexed.values()),
-                new CoordinationSession(indexed, catalog.users(), classes, templates, journal, task311));
+                new CoordinationSession(indexed, catalog.users(), classes, effectiveTemplates, journal, task311,
+                        compositionIndex, inheritTemplates || composition != null || !metadataFields.isEmpty()));
     }
 
     private record CatalogSnapshot(StoreData data) implements Repository {

@@ -15,15 +15,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Файловый журнал команд и попыток доставки. Каждая операция занимает одну строку JSONL. */
-public final class CoordinationJournal {
-    public enum Kind { START, ACTION, EVENT }
+public class CoordinationJournal {
+    public enum Kind { START, ACTION, EVENT, UPDATE_PARAMETER }
     public enum Outcome { SUCCESS, REJECTED, ERROR }
 
     public record Entry(String id, String timestamp, Kind kind, String objectId, String userId, String actionId,
                         String eventName, String sourceId, String recipientId, String parentId,
                         String before, String after, Outcome outcome, String reason,
                         @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode command,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) String explanation) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String explanation,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode metadata,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) ParameterChange parameterChange,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) java.util.Set<String> roles) {}
+
+    public record ParameterChange(String parameterId, JsonNode before, JsonNode after) {}
 
     private final Path path;
     private final ObjectMapper mapper = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);

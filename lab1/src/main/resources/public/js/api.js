@@ -10,7 +10,7 @@ export class JsonNumber {
   toString() { return this.token; }
 }
 
-function parseJson(text) {
+export function parseJson(text) {
   const numbers = [];
   let transformed = '';
   for (let i = 0; i < text.length;) {

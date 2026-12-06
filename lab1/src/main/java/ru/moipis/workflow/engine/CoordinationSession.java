@@ -41,10 +41,25 @@ public final class CoordinationSession {
     /** Запись исходной команды и записи всех попыток доставки порождённых событий. */
     public record Result(Entry command, List<Entry> deliveries) {}
     public record Snapshot(Map<String, ProcessSnapshot> processes, List<Entry> journal) {}
+    public record Command(String type, String userId, String objectId, String actionId,
+                          String parameterId, JsonNode value, JsonNode metadata) {}
+
+    public record ObjectView(String id, String classId, ProcessSnapshot process, StateDefinition state,
+                             Map<String, List<String>> composition,
+                             Map<String, JsonNode> values,
+                             Map<String, ru.moipis.workflow.catalog.model.ParameterDefinition> parameters,
+                             boolean canStart, List<ru.moipis.workflow.template.model.ActionDefinition> actions,
+                             List<String> editableParameters) {}
+    public record View(List<ObjectView> objects, List<Entry> journal) {}
 
     private record ProcessMessage(String id, String parentId, String event, String source, String recipient) {}
     private record Step(String id, Kind kind, String objectId, String userId, String action,
-                        ProcessMessage message, JsonNode command) {}
+                        ProcessMessage message, JsonNode command, Command submitted) {
+        Step(String id, Kind kind, String objectId, String userId, String action,
+             ProcessMessage message, JsonNode command) {
+            this(id, kind, objectId, userId, action, message, command, null);
+        }
+    }
     private record Transition(String target, List<EventEmission> emit) {}
     private record ConditionResult(boolean matches, List<String> failedPredicates) {}
 
@@ -64,16 +79,69 @@ public final class CoordinationSession {
     private final DefaultConditionEvaluator evaluator;
     private final CoordinationJournal journal;
     private final CatalogService classes;
+    private final Map<String, Map<String, JsonNode>> values = new HashMap<>();
+    private final CompositionIndex composition;
+    private final boolean detailedAudit;
+    private IOException stopped;
 
     CoordinationSession(Map<String, ConfiguredObject> objects, List<UserDefinition> users,
-                        CatalogService classes, List<ProcessTemplate> templates, CoordinationJournal journal,
-                        boolean allowAbsentParameters) {
+                        CatalogService classes, Map<String, ProcessTemplate> templates, CoordinationJournal journal,
+                        boolean allowAbsentParameters, CompositionIndex composition, boolean detailedAudit) {
         this.objects = Map.copyOf(objects);
         this.users = index(users, UserDefinition::id);
-        this.templates = index(templates, ProcessTemplate::classId);
+        this.templates = templates;
         this.evaluator = new DefaultConditionEvaluator(classes, allowAbsentParameters);
         this.journal = journal;
         this.classes = classes;
+        this.composition = composition;
+        this.detailedAudit = detailedAudit;
+        objects.forEach((id, object) -> values.put(id, ParameterValues.copy(object.values())));
+    }
+
+    public synchronized View view(String userId) throws IOException {
+        var user = userId == null ? null : users.get(userId);
+        var views = objects.values().stream().sorted(java.util.Comparator.comparing(ConfiguredObject::id)).map(object -> {
+            var template = templates.get(object.classId());
+            var process = processes.get(object.id());
+            var state = process == null ? null : state(template, process);
+            var parameters = classes.getEffectiveParameters(object.classId());
+            boolean canStart = user != null && process == null && template != null
+                    && WorkflowAccessPolicy.hasRole(user, template.createRoles());
+            var actions = new ArrayList<ru.moipis.workflow.template.model.ActionDefinition>();
+            var editable = new ArrayList<String>();
+            if (user != null && state != null && WorkflowAccessPolicy.canAct(user, state)) {
+                var ids = template.transitions().stream().filter(t -> t.from().equals(state.id()) && allows(t, user))
+                        .map(t -> t.action()).collect(Collectors.toSet());
+                template.actions().stream().filter(a -> ids.contains(a.id())).forEach(actions::add);
+                parameters.keySet().stream().filter(state.editParameters()::allows).sorted().forEach(editable::add);
+            }
+            return new ObjectView(object.id(), object.classId(), process, state, composition.links(object),
+                    ParameterValues.copy(values.get(object.id())), parameters, canStart, List.copyOf(actions), List.copyOf(editable));
+        }).toList();
+        return new View(views, journal.entries());
+    }
+
+    public synchronized Result submit(Command command) throws IOException {
+        ensureRunning();
+        Kind kind = switch (command.type() == null ? "" : command.type()) {
+            case "start" -> START;
+            case "action" -> ACTION;
+            case "update_parameter" -> UPDATE_PARAMETER;
+            default -> null;
+        };
+        var step = new Step(id(), kind, command.objectId(), command.userId(), command.actionId(), null, null, command);
+        if (kind == null || missing(command.userId()) || missing(command.objectId())
+                || kind == ACTION && missing(command.actionId())
+                || kind == UPDATE_PARAMETER && (missing(command.parameterId()) || command.value() == null)
+                || command.metadata() != null && !command.metadata().isObject()) {
+            var before = processes.get(command.objectId());
+            return new Result(record(step, before, before, ERROR, "INVALID_COMMAND"), List.of());
+        }
+        return execute(step);
+    }
+
+    private static boolean missing(String value) {
+        return value == null || value.isBlank();
     }
 
     public synchronized Optional<ProcessSnapshot> findProcess(String objectId) {
@@ -120,13 +188,31 @@ public final class CoordinationSession {
      * Каждая доставка возвращает отдельную запись, включая отказы получателя.
      */
     private Result execute(Step step) throws IOException {
+        ensureRunning();
         Entry command = process(step);
         var deliveries = new ArrayList<Entry>();
         ProcessMessage message;
         while ((message = queue.poll()) != null) {
-            deliveries.add(process(new Step(message.id(), EVENT, message.recipient(), null, null, message, null)));
+            try {
+                deliveries.add(process(new Step(message.id(), EVENT, message.recipient(), null, null, message, null)));
+            } catch (IOException failure) {
+                if (detailedAudit || step.submitted() != null) {
+                    stopped = failure;
+                    queue.clear();
+                }
+                throw failure;
+            }
         }
         return new Result(command, List.copyOf(deliveries));
+    }
+
+    private void ensureRunning() throws IOException {
+        if (stopped != null) throw new IOException("Session stopped after an event audit write failed", stopped);
+    }
+
+    private static StateDefinition state(ProcessTemplate template, ProcessSnapshot process) {
+        return template.states().stream().filter(candidate -> candidate.id().equals(process.stateId()))
+                .findFirst().orElseThrow();
     }
 
     /**
@@ -140,6 +226,7 @@ public final class CoordinationSession {
         List<ProcessMessage> outgoing = List.of();
         try {
             require(object != null, "UNKNOWN_OBJECT");
+            if (step.submitted() != null) user(step.userId());
             // Шаблон ищется по точному классу объекта. Иерархия классов используется для параметров.
             ProcessTemplate template = templates.get(object.classId());
             if (step.kind() == START) {
@@ -152,9 +239,9 @@ public final class CoordinationSession {
                 after = new ProcessSnapshot(initial.id(), null);
             } else {
                 require(before != null, "PROCESS_NOT_STARTED");
-                var state = template.states().stream().filter(candidate -> candidate.id().equals(before.stateId()))
-                        .findFirst().orElseThrow();
+                var state = state(template, before);
                 require(!state.terminal(), "FINAL_STATE");
+                if (step.kind() == UPDATE_PARAMETER) return updateParameter(step, object, before, state);
                 Transition transition = step.kind() == ACTION
                         ? selectAction(step, object, template, state) : selectEvent(step, object, template, state);
                 outgoing = outgoing(step, object, transition.emit());
@@ -176,16 +263,40 @@ public final class CoordinationSession {
         return entry;
     }
 
+    private Entry updateParameter(Step step, ConfiguredObject object, ProcessSnapshot process,
+                                  StateDefinition state) throws IOException {
+        WorkflowAccessPolicy.requireStateAccess(user(step.userId()), state);
+        var parameters = classes.getEffectiveParameters(object.classId());
+        var command = step.submitted();
+        var parameterId = command.parameterId();
+        var value = command.value().deepCopy();
+        ParameterValues.validate(parameterId, value, parameters);
+        require(state.editParameters().allows(parameterId), "PARAMETER_NOT_EDITABLE");
+        var current = values.get(object.id());
+        var change = new CoordinationJournal.ParameterChange(parameterId, current.get(parameterId), value);
+        var entry = record(step, process, process, SUCCESS, null, null, change);
+        current.put(parameterId, value);
+        return entry;
+    }
+
+    private static boolean allows(ru.moipis.workflow.template.model.TransitionDefinition transition,
+                                  UserDefinition user) {
+        return transition.roles().isEmpty() || WorkflowAccessPolicy.hasRole(user, transition.roles());
+    }
+
     /**
      * Проверяет роль и отбирает переходы по текущему состоянию и действию.
      * Из кандидатов должен остаться один переход с истинным условием.
      */
     private Transition selectAction(Step step, ConfiguredObject object, ProcessTemplate template,
                                     StateDefinition state) {
-        WorkflowAccessPolicy.requireStateAccess(user(step.userId()), state);
+        var user = user(step.userId());
+        WorkflowAccessPolicy.requireStateAccess(user, state);
         var candidates = template.transitions().stream()
                 .filter(t -> t.from().equals(state.id()) && t.action().equals(step.action())).toList();
         require(!candidates.isEmpty(), "INVALID_ACTION");
+        candidates = candidates.stream().filter(t -> allows(t, user)).toList();
+        require(!candidates.isEmpty(), "ACCESS_DENIED");
         var rejectedConditions = new ArrayList<ConditionResult>();
         var matching = new ArrayList<ru.moipis.workflow.template.model.TransitionDefinition>();
         for (var candidate : candidates) {
@@ -213,7 +324,7 @@ public final class CoordinationSession {
         ProcessMessage event = step.message();
         var transition = exactlyOne(template.eventTransitions().stream()
                 .filter(t -> t.from().equals(state.id()) && t.event().equals(event.event()))
-                .filter(t -> object.linkedObjects(t.sourceLink()).contains(event.source()))
+                .filter(t -> composition.targets(object, t.sourceLink()).contains(event.source()))
                 .filter(t -> matches(t.condition(), object, template))
                 .toList(), "NO_APPLICABLE_EVENT_TRANSITION", REJECTED);
         return new Transition(transition.to(), transition.emit());
@@ -232,7 +343,7 @@ public final class CoordinationSession {
             return new ConditionResult(true, List.of());
         }
         var predicates = index(template.predicates(), PredicateDefinition::id);
-        var context = new ConditionContext(object.classId(), object.values());
+        var context = new ConditionContext(object.classId(), values.get(object.id()));
         var failed = new ArrayList<String>();
         for (int groupIndex = 0; groupIndex < condition.groups().size(); groupIndex++) {
             var group = condition.groups().get(groupIndex);
@@ -258,11 +369,19 @@ public final class CoordinationSession {
      */
     private boolean relatedMatches(PredicateDefinition predicate, ConfiguredObject object) {
         var related = predicate.relatedProcess();
-        List<String> linked = object.linkedObjects(related.link());
-        String expected = predicate.value().textValue();
+        List<String> linked = composition.targets(object, related.link());
         return !linked.isEmpty() && AGGREGATIONS.get(related.aggregate()).matches(linked, target -> {
             ProcessSnapshot process = processes.get(target);
             if (process == null) return false;
+            if ("parameter".equals(related.field())) {
+                String parameterId = related.parameterId();
+                var current = values.get(target);
+                if (!current.containsKey(parameterId)) return false;
+                var local = new PredicateDefinition(predicate.id(), predicate.title(), parameterId,
+                        predicate.operator(), predicate.value(), null, null);
+                return evaluator.evaluatePredicate(local, new ConditionContext(objects.get(target).classId(), current));
+            }
+            String expected = predicate.value().textValue();
             String actual = "state".equals(related.field()) ? process.stateId() : process.lastActionId();
             return actual != null && (predicate.operator().equals("=") == actual.equals(expected));
         });
@@ -274,7 +393,7 @@ public final class CoordinationSession {
         if (predicate.relatedProcess() != null) return predicate.title() + " — " + expectation;
         if (predicate.classId() != null) return predicate.title() + " (класс " + predicate.classId() + ") — " + expectation;
         var definition = classes.getEffectiveParameters(object.classId()).get(predicate.parameterId());
-        var actual = object.values().get(predicate.parameterId());
+        var actual = values.get(object.id()).get(predicate.parameterId());
         String value = actual == null || actual.isNull() ? "не задано" : actual.asText(actual.toString());
         String title = definition == null ? predicate.parameterId() : definition.title();
         String rule = predicate.operator().equals("in_range") && definition != null
@@ -291,7 +410,7 @@ public final class CoordinationSession {
     private List<ProcessMessage> outgoing(Step step, ConfiguredObject object, List<EventEmission> emissions) {
         List<ProcessMessage> messages = new ArrayList<>();
         for (EventEmission emission : emissions) {
-            List<String> targets = object.linkedObjects(emission.recipientLink());
+            List<String> targets = composition.targets(object, emission.recipientLink());
             require(!targets.isEmpty(), "EMPTY_RECIPIENT_LINK: " + emission.recipientLink());
             for (String target : targets) {
                 messages.add(new ProcessMessage(id(), step.id(), emission.event(), object.id(), target));
@@ -314,12 +433,19 @@ public final class CoordinationSession {
     /** Создаёт запись журнала. Для доставки указывает ID породившей операции в {@code parentId}. */
     private Entry record(Step step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason,
                          String explanation) throws IOException {
+        return record(step, before, after, outcome, reason, explanation, null);
+    }
+
+    private Entry record(Step step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason,
+                         String explanation, CoordinationJournal.ParameterChange change) throws IOException {
         var message = step.message();
+        var author = step.userId() == null ? null : users.get(step.userId());
         var entry = new Entry(step.id(), Instant.now().toString(), step.kind(), step.objectId(), step.userId(),
                 step.action(), message == null ? null : message.event(), message == null ? null : message.source(),
                 message == null ? null : message.recipient(), message == null ? null : message.parentId(),
                 before == null ? null : before.stateId(), after == null ? null : after.stateId(), outcome, reason,
-                step.command(), explanation);
+                step.command(), explanation, step.submitted() == null ? null : step.submitted().metadata(),
+                change, author != null && (detailedAudit || step.submitted() != null) ? author.roles() : null);
         journal.append(entry);
         return entry;
     }
