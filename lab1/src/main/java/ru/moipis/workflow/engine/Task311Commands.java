@@ -79,7 +79,8 @@ public final class Task311Commands {
 
     /** Читает состояния процессов и журнал для отображения текущего сеанса. */
     public synchronized Snapshot snapshot() throws IOException {
-        return new Snapshot(session.processSnapshots(), journal.entries());
+        var snapshot = session.snapshot();
+        return new Snapshot(snapshot.processes(), snapshot.journal());
     }
 
     public synchronized String journalText() throws IOException {

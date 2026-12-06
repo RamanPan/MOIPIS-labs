@@ -3,9 +3,6 @@ package ru.moipis.workflow.engine;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.moipis.workflow.catalog.CatalogService;
-import ru.moipis.workflow.engine.model.HistoryEntry;
-import ru.moipis.workflow.repository.Repository;
-import ru.moipis.workflow.repository.model.ObjectChange;
 import ru.moipis.workflow.repository.model.StoreData;
 import ru.moipis.workflow.template.TemplateCatalogService;
 
@@ -16,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 
 /** Исходные данные лабораторного сценария: каталог моделей и готовые объекты. */
 public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> objects, boolean inheritTemplates,
@@ -78,8 +74,9 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
      */
     private Opened open(CoordinationJournal journal, boolean task311) throws IOException {
         CatalogService classes = new CatalogService(catalog.classes());
-        var templateCatalog = new TemplateCatalogService(classes, new CatalogSnapshot(catalog), task311);
-        var templates = templateCatalog.getTemplates();
+        var templates = TemplateCatalogService.getTemplates(classes, catalog, task311);
+        boolean applyDefaults = task311 || inheritTemplates;
+        boolean detailedAudit = inheritTemplates || composition != null || !metadataFields.isEmpty();
         if (task311) {
             for (var template : templates) {
                 if (!template.eventTransitions().isEmpty()
@@ -93,7 +90,7 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
         for (ConfiguredObject source : objects) {
             ConfiguredObject object = source;
             var parameters = classes.getEffectiveParameters(object.classId());
-            if (task311 || inheritTemplates) {
+            if (applyDefaults) {
                 var values = ParameterValues.copy(source.values());
                 parameters.forEach((id, definition) -> {
                     if (definition.defaultValue() != null) {
@@ -119,18 +116,11 @@ public record CoordinationScenario(StoreData catalog, List<ConfiguredObject> obj
             });
         }
         var compositionIndex = new CompositionIndex(composition, indexed, classes);
-        var effectiveTemplates = templateCatalog.templatesByClass(templates,
+        var effectiveTemplates = TemplateCatalogService.templatesByClass(classes, templates,
                 catalog.classes().stream().map(c -> c.id()).toList(), inheritTemplates);
         return new Opened(List.copyOf(indexed.values()),
                 new CoordinationSession(indexed, catalog.users(), classes, effectiveTemplates, journal, task311,
-                        compositionIndex, inheritTemplates || composition != null || !metadataFields.isEmpty()));
+                        compositionIndex, detailedAudit));
     }
 
-    private record CatalogSnapshot(StoreData data) implements Repository {
-        @Override public StoreData load() { return data; }
-        @Override public StoreData loadOrInitialize() { return data; }
-        @Override public void save(StoreData replacement) { throw new UnsupportedOperationException(); }
-        @Override public StoreData update(UnaryOperator<StoreData> change) { throw new UnsupportedOperationException(); }
-        @Override public HistoryEntry commit(ObjectChange change) { throw new UnsupportedOperationException(); }
-    }
 }

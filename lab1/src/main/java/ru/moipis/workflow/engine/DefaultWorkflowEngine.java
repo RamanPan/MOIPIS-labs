@@ -172,6 +172,18 @@ public final class DefaultWorkflowEngine implements WorkflowEngine {
             active = new ArrayList<>(runtimes.values());
         }
         active.forEach(ObjectRuntime::close);
+        boolean interrupted = awaitCreations();
+        synchronized (lifecycleLock) {
+            runtimes.clear();
+            handlers.clear();
+            ownedThreads.clear();
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private boolean awaitCreations() {
         boolean interrupted = false;
         while (true) {
             try {
@@ -182,14 +194,7 @@ public final class DefaultWorkflowEngine implements WorkflowEngine {
                 interrupted = true;
             }
         }
-        synchronized (lifecycleLock) {
-            runtimes.clear();
-            handlers.clear();
-            ownedThreads.clear();
-        }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
+        return interrupted;
     }
 
     private CompletableFuture<EventResult> send(String objectId, Event event) {
@@ -201,11 +206,7 @@ public final class DefaultWorkflowEngine implements WorkflowEngine {
                 }
                 ObjectRuntime runtime = runtimes.get(objectId);
                 if (runtime == null) {
-                    BusinessObject object = getObject(objectId);
-                    ProcessTemplate template = template(object);
-                    StateMachineConfiguration configuration = new StateMachineConfiguration(object.classId(),
-                            object.stateId(), template, catalog.getEffectiveParameters(object.classId()));
-                    runtime = new ObjectRuntime(this, factory.create(configuration, evaluator), template, object);
+                    runtime = restoreRuntime(objectId);
                     runtimes.put(objectId, runtime);
                 }
                 return translate(runtime.send(event));
@@ -213,6 +214,14 @@ public final class DefaultWorkflowEngine implements WorkflowEngine {
                 return CompletableFuture.failedFuture(classify(failure));
             }
         }
+    }
+
+    private ObjectRuntime restoreRuntime(String objectId) {
+        BusinessObject object = getObject(objectId);
+        ProcessTemplate template = template(object);
+        StateMachineConfiguration configuration = new StateMachineConfiguration(object.classId(),
+                object.stateId(), template, catalog.getEffectiveParameters(object.classId()));
+        return new ObjectRuntime(this, factory.create(configuration, evaluator), template, object);
     }
 
     private BusinessObject create(String userId, String classId, Map<String, JsonNode> values) {

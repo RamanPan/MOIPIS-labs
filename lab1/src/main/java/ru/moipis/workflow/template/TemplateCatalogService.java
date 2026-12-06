@@ -73,7 +73,8 @@ public final class TemplateCatalogService {
         ProcessTemplate copied = snapshot(new ProcessTemplate(newTemplateId, source.title(), targetClassId,
                 source.createRoles(), source.actions(), source.predicates(), source.states(), source.transitions(),
                 source.eventTransitions()));
-        validateReferences(copied, indexById(store.roles(), RoleDefinition::id, "Role").keySet());
+        validateReferences(classes, copied, indexById(store.roles(), RoleDefinition::id, "Role").keySet(),
+                allowAbsentPredicateParameters);
         List<ProcessTemplate> templates = new ArrayList<>(store.templates());
         templates.add(copied);
         return new StoreData(store.schemaVersion(), store.classes(), store.roles(), store.users(),
@@ -82,7 +83,17 @@ public final class TemplateCatalogService {
 
     /** Возвращает шаблоны после проверки каталога и ссылок внутри шаблонов. */
     public List<ProcessTemplate> getTemplates() throws IOException {
-        return loadTemplates().byId().values().stream().map(TemplateCatalogService::snapshot).toList();
+        return snapshots(loadTemplates());
+    }
+
+    /** Validates and snapshots templates from an in-memory scenario. */
+    public static List<ProcessTemplate> getTemplates(CatalogService classes, StoreData store,
+                                                     boolean allowAbsentPredicateParameters) {
+        return snapshots(indexTemplates(classes, store, allowAbsentPredicateParameters));
+    }
+
+    private static List<ProcessTemplate> snapshots(Templates templates) {
+        return templates.byId().values().stream().map(TemplateCatalogService::snapshot).toList();
     }
 
     public StateMachineConfiguration prepareStateMachineConfiguration(String classId) throws IOException {
@@ -100,6 +111,11 @@ public final class TemplateCatalogService {
     }
 
     private Templates indexTemplates(StoreData store) {
+        return indexTemplates(classes, store, allowAbsentPredicateParameters);
+    }
+
+    private static Templates indexTemplates(CatalogService classes, StoreData store,
+                                            boolean allowAbsentPredicateParameters) {
         Map<String, ProcessTemplate> byId = indexById(store.templates(), ProcessTemplate::id, "Template");
         Set<String> roleIds = indexById(store.roles(), RoleDefinition::id, "Role").keySet();
         Map<String, ProcessTemplate> byClass = new LinkedHashMap<>();
@@ -107,9 +123,9 @@ public final class TemplateCatalogService {
             if (byClass.putIfAbsent(template.classId(), template) != null) {
                 throw new IllegalArgumentException("Multiple own templates for class: " + template.classId());
             }
-            validateReferences(template, roleIds);
+            validateReferences(classes, template, roleIds, allowAbsentPredicateParameters);
         }
-        return new Templates(store, byId, byClass);
+        return new Templates(byId, byClass);
     }
 
     private static ProcessTemplate findTemplate(Templates templates, String templateId) {
@@ -122,38 +138,48 @@ public final class TemplateCatalogService {
 
     private ProcessTemplate resolveTemplate(Templates templates, String classId) {
         classes.getClass(classId);
-        ProcessTemplate own = templates.byClass().get(classId);
+        ProcessTemplate template = findForClass(classes, templates.byClass(), classId);
+        if (template == null) {
+            throw new NoTemplateForClassException(classId);
+        }
+        return template;
+    }
+
+    private static ProcessTemplate findForClass(CatalogService classes, Map<String, ProcessTemplate> byClass,
+                                                String classId) {
+        ProcessTemplate own = byClass.get(classId);
         if (own != null) {
             return own;
         }
         for (ObjectClassDefinition ancestor : classes.getAncestors(classId)) {
-            ProcessTemplate inherited = templates.byClass().get(ancestor.id());
+            ProcessTemplate inherited = byClass.get(ancestor.id());
             if (inherited != null) {
                 return inherited;
             }
         }
-        throw new NoTemplateForClassException(classId);
+        return null;
     }
 
-    /**
-     * Проверяет роли, состояния, действия, предикаты и ссылки из переходов шаблона.
-     * Для предиката связанного процесса также проверяет оператор сравнения и значение.
-     */
     public Map<String, ProcessTemplate> templatesByClass(List<ProcessTemplate> templates,
                                                         List<String> classIds, boolean inherit) {
+        return templatesByClass(classes, templates, classIds, inherit);
+    }
+
+    public static Map<String, ProcessTemplate> templatesByClass(CatalogService classes, List<ProcessTemplate> templates,
+                                                               List<String> classIds, boolean inherit) {
         Map<String, ProcessTemplate> own = new java.util.HashMap<>();
         templates.forEach(template -> own.put(template.classId(), template));
         if (!inherit) return Map.copyOf(own);
         Map<String, ProcessTemplate> effective = new java.util.HashMap<>(own);
         for (String id : classIds) {
-            if (own.containsKey(id)) continue;
-            classes.getAncestors(id).stream().map(ancestor -> own.get(ancestor.id()))
-                    .filter(java.util.Objects::nonNull).findFirst().ifPresent(template -> effective.put(id, template));
+            ProcessTemplate template = findForClass(classes, own, id);
+            if (template != null) effective.put(id, template);
         }
         return Map.copyOf(effective);
     }
 
-    private void validateReferences(ProcessTemplate template, Set<String> roleIds) {
+    private static void validateReferences(CatalogService classes, ProcessTemplate template, Set<String> roleIds,
+                                           boolean allowAbsentPredicateParameters) {
         Set<String> parameterIds = classes.getEffectiveParameters(template.classId()).keySet();
         Set<String> actionIds = indexById(template.actions(), ActionDefinition::id, "Action").keySet();
         Map<String, PredicateDefinition> predicates = indexById(template.predicates(), PredicateDefinition::id, "Predicate");
@@ -279,7 +305,6 @@ public final class TemplateCatalogService {
     }
 
     private record Templates(
-            StoreData store,
             Map<String, ProcessTemplate> byId,
             Map<String, ProcessTemplate> byClass
     ) {

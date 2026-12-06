@@ -13,6 +13,7 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /**
@@ -54,9 +55,19 @@ public final class DefaultConditionEvaluator implements ConditionEvaluator {
 
     /** Применяет отрицания к результатам предикатов и ищет группу, где все литералы истинны. */
     public static boolean evaluateDnf(DnfCondition condition, Predicate<String> predicateMatches) {
+        return evaluateDnf(condition, predicateMatches, null);
+    }
+
+    /**
+     * With a failure callback, evaluates all literals of each visited group and reports
+     * false literals with their zero-based group index. Stops at the first true group.
+     */
+    public static boolean evaluateDnf(DnfCondition condition, Predicate<String> predicateMatches,
+                                      BiConsumer<Integer, ConditionLiteral> onFailure) {
         if (condition == null) {
             return true;
         }
+        int groupIndex = 0;
         for (List<ConditionLiteral> group : required(condition.groups(), "Condition groups")) {
             boolean matches = true;
             for (ConditionLiteral literal : required(group, "Condition group")) {
@@ -64,12 +75,16 @@ public final class DefaultConditionEvaluator implements ConditionEvaluator {
                 boolean value = predicateMatches.test(literal.predicateId());
                 if (literal.negated() == value) {
                     matches = false;
-                    break;
+                    if (onFailure == null) {
+                        break;
+                    }
+                    onFailure.accept(groupIndex, literal);
                 }
             }
             if (matches) {
                 return true;
             }
+            groupIndex++;
         }
         return false;
     }

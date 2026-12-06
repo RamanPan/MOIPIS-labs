@@ -36,7 +36,6 @@ public final class FileRepository implements Repository {
             .enable(SerializationFeature.INDENT_OUTPUT)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-    private StoreData current;
 
     public FileRepository() {
         this(Path.of("data/store.json"), Clock.systemUTC());
@@ -71,8 +70,7 @@ public final class FileRepository implements Repository {
                 }
                 return persist(seed);
             }
-            current = readStore();
-            return copy(current, StoreData.class);
+            return copy(readStore(), StoreData.class);
         } finally {
             lock.unlock();
         }
@@ -82,8 +80,7 @@ public final class FileRepository implements Repository {
     public StoreData load() throws IOException {
         lock.lock();
         try {
-            current = readStore();
-            return copy(current, StoreData.class);
+            return copy(readStore(), StoreData.class);
         } finally {
             lock.unlock();
         }
@@ -154,7 +151,6 @@ public final class FileRepository implements Repository {
             }
             throw failure;
         }
-        current = prepared;
         return result;
     }
 

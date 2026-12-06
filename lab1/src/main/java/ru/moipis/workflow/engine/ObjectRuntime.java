@@ -13,7 +13,8 @@ import ru.moipis.workflow.statemachine.handler.EventHandler;
 import ru.moipis.workflow.template.model.ProcessTemplate;
 import ru.moipis.workflow.template.model.StateDefinition;
 
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -25,24 +26,22 @@ import static ru.moipis.workflow.engine.exception.WorkflowError.*;
 final class ObjectRuntime implements AutoCloseable {
     private final DefaultWorkflowEngine engine;
     private final StateMachine machine;
-    private final ProcessTemplate template;
+    private final Map<String, Set<String>> actionsByState = new LinkedHashMap<>();
     private final BusinessObject identity;
     private PreparedOperation active;
 
     ObjectRuntime(DefaultWorkflowEngine engine, StateMachine machine, ProcessTemplate template, BusinessObject identity) {
         this.engine = engine;
         this.machine = machine;
-        this.template = template;
         this.identity = identity;
+        template.transitions().forEach(transition -> actionsByState
+                .computeIfAbsent(transition.from(), ignored -> new LinkedHashSet<>()).add(transition.action()));
         machine.setExecutionHooks(this::prepare, this::commit);
         for (StateDefinition state : template.states()) {
             machine.registerHandler(state.id(), UPDATE_PARAMETER, event -> null);
-            Set<String> registered = new HashSet<>();
-            template.transitions().stream().filter(transition -> transition.from().equals(state.id())).forEach(transition -> {
-                if (registered.add(transition.action())) {
-                    machine.registerHandler(state.id(), transition.action(), this::handleAction);
-                }
-            });
+            for (String action : actionsByState.getOrDefault(state.id(), Set.of())) {
+                machine.registerHandler(state.id(), action, this::handleAction);
+            }
         }
         machine.start();
     }
@@ -78,8 +77,7 @@ final class ObjectRuntime implements AutoCloseable {
             Map<String, JsonNode> values = ParameterValues.copy(before.parameters());
             values.put(parameterId, value == null ? null : value.deepCopy());
             updated = new BusinessObject(before.id(), before.classId(), before.stateId(), values, before.templateId());
-        } else if (template.transitions().stream().noneMatch(transition -> transition.from().equals(state.id())
-                && transition.action().equals(event.eventType()))) {
+        } else if (!actionsByState.getOrDefault(state.id(), Set.of()).contains(event.eventType())) {
             throw new WorkflowException(INVALID_ACTION, "No outgoing transition for action: " + event.eventType());
         }
         active = new PreparedOperation(before, updated, user.id(), parameterId, handler);

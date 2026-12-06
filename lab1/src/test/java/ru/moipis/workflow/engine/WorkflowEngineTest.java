@@ -445,6 +445,54 @@ class WorkflowEngineTest {
         assertTrue(machines.isEmpty());
     }
 
+    @Test
+    void racingFirstCommandsAndCloseCreateOnlyOneRuntimeAndSettleBothCommands() throws Exception {
+        BusinessObject object = create(1);
+        var restoring = new CountDownLatch(1);
+        var releaseRestore = new CountDownLatch(1);
+        var contenders = new CountDownLatch(2);
+        var factory = new RecordingFactory() {
+            @Override
+            public StateMachine create(StateMachineConfiguration configuration, ConditionEvaluator evaluator) {
+                restoring.countDown();
+                await(releaseRestore);
+                return super.create(configuration, evaluator);
+            }
+        };
+        var catalog = new CatalogService(repository.load().classes());
+        try (var reopened = new DefaultWorkflowEngine(catalog, new TemplateCatalogService(catalog, repository),
+                     new DefaultConditionEvaluator(catalog), repository, factory);
+             var callers = Executors.newFixedThreadPool(3)) {
+            var first = callers.submit(() -> reopened.executeAction("operator", object.id(), "hold"));
+            var second = callers.submit(() -> {
+                await(restoring);
+                contenders.countDown();
+                return reopened.executeAction("operator", object.id(), "hold");
+            });
+            var closing = callers.submit(() -> {
+                await(restoring);
+                contenders.countDown();
+                reopened.close();
+            });
+
+            try {
+                await(contenders);
+            } finally {
+                releaseRestore.countDown();
+            }
+            closing.get(5, TimeUnit.SECONDS);
+            result(first.get(5, TimeUnit.SECONDS));
+            var other = second.get(5, TimeUnit.SECONDS);
+            if (other.isCompletedExceptionally()) {
+                error(ENGINE_CLOSED, other);
+            } else {
+                result(other);
+            }
+            assertEquals(1, machines.size());
+            assertEquals(other.isCompletedExceptionally() ? 2 : 3, reopened.getHistory(object.id()).size());
+        }
+    }
+
     private DefaultWorkflowEngine open(FileRepository source) throws IOException {
         CatalogService catalog = new CatalogService(source.loadOrInitialize().classes());
         DefaultWorkflowEngine opened = new DefaultWorkflowEngine(catalog, new TemplateCatalogService(catalog, source),
@@ -453,7 +501,7 @@ class WorkflowEngineTest {
         return opened;
     }
 
-    private final class RecordingFactory implements StateMachineFactory {
+    private class RecordingFactory implements StateMachineFactory {
         private final StateMachineFactory delegate = new DefaultStateMachineFactory();
 
         @Override

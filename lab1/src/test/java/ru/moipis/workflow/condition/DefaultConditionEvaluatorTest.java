@@ -25,6 +25,7 @@ import ru.moipis.workflow.repository.model.StoreData;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DefaultConditionEvaluatorTest {
 
     private ConditionEvaluator evaluator;
+
+    @Test
+    void diagnosticDnfReportsAllFalseLiteralsInVisitedGroups() {
+        var condition = new DnfCondition(List.of(
+                List.of(new ConditionLiteral("first", false), new ConditionLiteral("negated", true)),
+                List.of(new ConditionLiteral("winner", false)),
+                List.of(new ConditionLiteral("unreachable", false))));
+        List<String> visited = new ArrayList<>();
+        List<String> failures = new ArrayList<>();
+        assertTrue(DefaultConditionEvaluator.evaluateDnf(condition, id -> {
+            visited.add(id);
+            return !id.equals("first");
+        }, (group, literal) -> failures.add(group + "/" + literal.predicateId())));
+        assertEquals(List.of("first", "negated", "winner"), visited);
+        assertEquals(List.of("0/first", "0/negated"), failures);
+
+        visited.clear();
+        assertTrue(DefaultConditionEvaluator.evaluateDnf(condition, id -> {
+            visited.add(id);
+            return !id.equals("first");
+        }));
+        assertEquals(List.of("first", "winner"), visited);
+    }
 
     @BeforeEach
     void setUp() throws IOException {
