@@ -1,0 +1,40 @@
+@startuml
+!pragma teoz true
+title 3-2 · Обмен событиями агрегата и узлов
+hide footbox
+skinparam shadowing false
+skinparam defaultFontSize 14
+skinparam maxMessageSize 260
+
+participant "Электродвигатель" as Motor
+participant "Агрегат" as Aggregate
+participant "Подшипниковый узел" as Bearing
+
+note over Motor, Bearing
+  Стрелки показывают получателей событий. CoordinationSession доставляет их по FIFO.
+  В примере все три процесса запущены. Сбой регистрируют на одном из двух узлов.
+end note
+
+alt Сбой электродвигателя
+  Motor -> Motor : ACTION fault_motor · ready или review → fault
+  Motor -> Aggregate : EVENT node_fault · по связи owner
+else Сбой подшипникового узла
+  Bearing -> Bearing : ACTION fault_bearing · ready или review → fault
+  Bearing -> Aggregate : EVENT node_fault · по связи owner
+end
+
+alt Агрегат в operating или inspection
+  Aggregate -> Aggregate : node_fault от motor или bearing · переход в maintenance
+  Aggregate -> Motor : EVENT review_started · по связи motor
+  Aggregate -> Bearing : EVENT review_started · по связи bearing
+else Агрегат уже в maintenance
+  Aggregate -> Aggregate : node_fault от motor или bearing · остаться в maintenance
+end
+
+note over Motor, Bearing
+  Такая же рассылка review_started запускается действиями begin и rework.
+  По событию от owner узел переходит ready → review или остаётся в review либо fault.
+  Запись JSONL предшествует применению каждого шага. Событие сохраняет last_action.
+  parentId доставки указывает на породивший её шаг: ACTION или EVENT.
+end note
+@enduml

@@ -1,0 +1,31 @@
+@startuml
+title 3-2 · Эксплуатация и ТОиР агрегата
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam state {
+  BackgroundColor #F5F8FD
+  BorderColor #405C82
+}
+
+state "В эксплуатации\noperating" as operating #E3F3E8
+state "ТОиР\nmaintenance" as maintenance #FFF2D5
+maintenance : слесарь вводит temperature
+state "Приёмка\ninspection" as inspection
+
+[*] --> operating : start [слесарь]
+operating --> maintenance : begin [слесарь] / R\nnode_fault [N] / R
+maintenance --> maintenance : node_fault [N]
+maintenance --> inspection : sign [слесарь]
+inspection --> maintenance : rework [старший механик] / R\nnode_fault [N] / R
+inspection --> operating : accept [старший механик и G]
+
+legend bottom
+  N: отправитель входит в motor или bearing данного агрегата.
+  R: отправить review_started обоим узлам. В ТОиР node_fault только регистрируется.
+  G: температура ≤ 60 °C для насоса или ≤ 80 °C для компрессора, И
+     двигатель в ready, последнее действие test_motor, изоляция ≥ 5 МОм, И
+     подшипниковый узел в ready, последнее действие test_bearing, виброскорость ≤ 4,5 мм/с.
+  При отказе accept агрегат остаётся на приёмке. Успешная приёмка возобновляет эксплуатацию.
+endlegend
+@enduml
