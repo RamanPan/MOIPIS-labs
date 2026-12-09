@@ -16,7 +16,8 @@ participant "CatalogService\nTemplateCatalogService" as Catalog
 control CoordinationSession as Session
 participant WorkflowAccessPolicy as Roles
 participant "DefaultCondition\nEvaluator" as Evaluator
-collections "Память сеанса\nОбъекты, связи,\nшаблоны и снимки" as Memory
+participant CompositionIndex as Links
+collections "Память сеанса\nОбъекты, шаблоны\nи снимки" as Memory
 queue "ArrayDeque\nОчередь в памяти" as Queue
 participant CoordinationJournal as Journal
 database "journal.jsonl\nКоманды и доставки" as Log
@@ -32,13 +33,14 @@ end
 
 group submit · Подготовка заказа после запуска процессов
   User -> Browser : «Подготовить»
-  Browser -> Web : POST команды
+  Browser -> Web : POST /api/coordination/commands
   Web -> Session : action(..., submit)
   Session -> Memory : Прочитать состояние заказа и шаблон
   Session -> Roles : Проверить роль менеджера
   Session -> Evaluator : Проверить сумму заказа (in_range)
   Evaluator -> Catalog : getEffectiveParameters(classId)
-  Session -> Memory : По customer прочитать state и lastActionId
+  Session -> Links : targets(order, customer)
+  Session -> Memory : Проверить state и lastActionId\nсвязанных процессов
   Session -> Journal : append(ACTION, результат)
   Journal -> Log : Дописать строку JSONL
   opt Условия выполнены и запись успешна
@@ -49,13 +51,13 @@ group submit · Подготовка заказа после запуска пр
 end
 
 group revise · Переход заказчика и доставка события
-  User -> Browser : «Повторная проверка»
-  Browser -> Web : POST команды
+  User -> Browser : «Назначить повторную проверку»
+  Browser -> Web : POST /api/coordination/commands
   Web -> Session : action(..., revise)
   Session -> Memory : Прочитать состояние заказчика и шаблон
   Session -> Roles : Проверить роль проверяющего
   Session -> Session : Выбрать переход по revise
-  Session -> Memory : Получить адресатов по orders\nПустой список даёт отказ
+  Session -> Links : targets(company, orders)\nПустой список даёт отказ
   Session -> Journal : append(ACTION, результат)
   Journal -> Log : Дописать строку JSONL
   opt Команда принята и запись успешна
@@ -64,8 +66,11 @@ group revise · Переход заказчика и доставка событ
     loop Для каждого сообщения в порядке FIFO
       Session -> Queue : poll()
       Queue --> Session : ProcessMessage
-      Session -> Memory : Прочитать снимок заказа и связь customer
-      Session -> Session : Подобрать переход по этапу, событию и отправителю
+      Session -> Memory : Прочитать снимок заказа
+      opt Процесс заказа запущен и этап не финальный
+        Session -> Links : targets(order, customer)
+        Session -> Session : Подобрать переход по этапу,\nсобытию и допустимому отправителю
+      end
       Session -> Journal : append(EVENT, результат)
       Journal -> Log : Дописать строку JSONL
       opt Переход найден и запись успешна

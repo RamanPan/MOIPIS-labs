@@ -28,7 +28,7 @@ state "Отложенное выполнение" as postponed_execution #FFF2D5
 postponed_execution : руководитель закупок
 state "Выполнено" as completed #E3F3E8
 
-[*] --> registration : start
+[*] --> registration : start [менеджер заказа]
 registration --> composition_approval : complete
 composition_approval --> price_approval : approve [G1]
 composition_approval --> postponed_review : postpone
@@ -54,8 +54,9 @@ legend bottom
   10 состояний и 19 переходов. Старт создаёт снимок в registration.
   G1: номер, продукция и поставщик заданы. Количество в диапазоне класса.
   G2: сумма задана и в диапазоне. G3: срок поставки задан и в диапазоне.
-  G4: сумма в диапазоне и причина блокировки не задана. Предоплата ≤ 30%
-      либо офисный класс и предоплата ≤ 50%.
-  G5: заполнены обязательные параметры завершения.
+  G4: сумма в диапазоне И причина блокировки не задана И
+      (предоплата ≤ 30% ИЛИ (предоплата ≤ 50% И класс относится к office_order)).
+  G5: заданы номер заказа, продукция, количество, сумма, поставщик,
+      срок поставки и процент предоплаты.
 endlegend
 @enduml

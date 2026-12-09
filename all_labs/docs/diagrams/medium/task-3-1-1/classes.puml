@@ -13,7 +13,7 @@ skinparam class {
 class CoordinationScenario {
   catalog : StoreData
   objects : List<ConfiguredObject>
-  + task311() : CoordinationScenario
+  {static} + task311() : CoordinationScenario
   + openTask311(log) : Task311Commands
 }
 class Task311Commands {
@@ -25,7 +25,7 @@ class CoordinationSession {
   - processes : Map<String, ProcessSnapshot>
   ~ submit(kind, userId, objectId, actionId, command) : Entry
   - selectAction(step, object, template, state) : Transition
-  - evaluate(condition, object, template) : ConditionResult
+  - evaluate(condition, object, inputs) : ConditionResult
 }
 class ConfiguredObject <<record>> {
   id : String
@@ -47,6 +47,7 @@ class CatalogService {
   + getEffectiveParameters(classId) : Map
 }
 class DefaultConditionEvaluator {
+  {static} + evaluateDnf(condition, predicateMatches, onFailure) : boolean
   + evaluatePredicate(predicate, context) : boolean
 }
 class WorkflowAccessPolicy {
@@ -63,12 +64,13 @@ CoordinationSession --> "0..*" ConfiguredObject : по ID объекта
 CoordinationSession --> "0..*" ProcessTemplate : по точному ID класса
 CoordinationSession --> "0..*" ProcessSnapshot : по ID объекта
 CoordinationSession ..> WorkflowAccessPolicy : роли запуска и этапа
-CoordinationSession --> DefaultConditionEvaluator : локальный предикат
+CoordinationSession --> DefaultConditionEvaluator : ДНФ и локальные предикаты
 DefaultConditionEvaluator --> CatalogService : эффективные параметры
 CoordinationSession --> CoordinationJournal : результат в JSONL
 
 legend bottom
-  Показаны поля и операции пути 3-1-1. Группы ДНФ обходит CoordinationSession.
+  Показаны поля и операции пути 3-1-1. DefaultConditionEvaluator обходит группы ДНФ.
+  CoordinationSession передаёт вычисление предикатов и собирает причины отказа.
   Объект существует до запуска. Снимок появляется после успешного START.
 endlegend
 @enduml

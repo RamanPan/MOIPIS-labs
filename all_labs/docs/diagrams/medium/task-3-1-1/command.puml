@@ -35,21 +35,24 @@ Browser -> Web : POST /api/commands
 Web -> Commands : submit(rawCommand)
 Commands -> Session : submit(...)\nТип, ID и исходный JSON
 
-opt Команда имеет обязательные поля
+alt Корректный тип и обязательные поля
   Session -> Memory : Найти объект, шаблон его класса и снимок
   alt START
+    Session -> Session : Проверить, что процесс ещё не запущен
     Session -> Roles : hasRole(user, createRoles)
     Session -> Session : Выбрать начальное состояние
   else ACTION
     Session -> Roles : requireStateAccess(user, state)
-    Session -> Session : Найти переходы по состоянию и действию
+    Session -> Session : Найти переходы по состоянию и действию,\nпроверить ограничения ролей перехода
     opt У перехода задано условие
-      Session -> Session : Вычислить ДНФ
-      Session -> Evaluator : evaluatePredicate(...)
+      Session -> Evaluator : evaluateDnf(condition, ...)
+      Evaluator -> Evaluator : evaluatePredicate(...)
       Evaluator -> Catalog : getEffectiveParameters(classId)
     end
     Session -> Session : Выбрать единственный подходящий переход
   end
+else Некорректная команда
+  Session -> Session : ERROR / INVALID_COMMAND
 end
 
 Session -> Journal : append(Entry)\nSUCCESS, REJECTED или ERROR
@@ -59,6 +62,6 @@ opt Шаг принят и запись успешна
 end
 Session --> Commands : Entry
 Commands --> Web : Результат команды
-Web --> Browser : HTTP-ответ с результатом
+Web --> Browser : Entry или ApiError с entryId
 Browser --> User : Состояние или причина отказа
 @enduml

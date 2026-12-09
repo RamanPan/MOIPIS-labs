@@ -6,7 +6,7 @@
 ## 1. Основания и границы проверки
 
 Прочитаны [ТЗ для UI](CODEX_UI_WORKFLOW_B3.md), [README](../README.md),
-[pom.xml](../pom.xml), [архитектура](architecture.md), [отчёт](report.md),
+[pom.xml](../pom.xml), [архитектура](architecture.md), [отчёт](report/md-format/report-3-1-1.md),
 [описание проверок](testing.md), [демонстрационные заказы](../orders.md),
 исходники компонентов и существующие тесты.
 

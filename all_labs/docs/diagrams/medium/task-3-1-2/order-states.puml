@@ -20,8 +20,8 @@ ready -[#7854B3]-> preparing : customer_changed\n[источник входит 
 done --> [*]
 
 legend bottom
-  Пользовательские действия выполняет менеджер.
-  G: 1 ≤ amount ≤ 100 000 И для всех процессов по customer:
+  Запуск и пользовательские действия выполняет менеджер.
+  G: 1 ≤ amount ≤ 100 000 И список customer непуст И для всех процессов по customer:
      state = verified И last_action = approve.
   Событие меняет состояние, сохраняя последнее пользовательское действие.
 endlegend
