@@ -11,7 +11,7 @@
 | Взаимодействие с системой | Выбрать готовый заказ, провести его через согласование и выполнение, просмотреть отказы и выгрузить журнал. | [SVG](task-3-1-1/rendered/business-sequence.svg) · [PlantUML](task-3-1-1/business-sequence.puml) |
 | Классы исполнителя | Различить готовый объект, шаблон по классу и снимок по ID заказа. Показать, где проверяются роли, условия и журналирование. | [SVG](task-3-1-1/rendered/classes.svg) · [PlantUML](task-3-1-1/classes.puml) |
 | Состояния заказа Б.3 | Проследить основной маршрут, возвраты, отложения, роли этапов и условия G1–G5. | [SVG](task-3-1-1/rendered/states.svg) · [PlantUML](task-3-1-1/states.puml) |
-| Обработка команды | Показать, как JSON доходит до сеанса, как различаются старт и действие и когда публикуется снимок. | [SVG](task-3-1-1/rendered/command.svg) · [PlantUML](task-3-1-1/command.puml) |
+| Обработка команды | Проследить запуск или действие от запроса до записи в журнал и смены этапа заказа. | [SVG](task-3-1-1/rendered/command.svg) · [PlantUML](task-3-1-1/command.puml) |
 
 Код для сверки — [конфигурация Б.3](../../../src/main/resources/seed/task-3-1-1.json), [Task311Commands.submit](../../../src/main/java/ru/moipis/workflow/engine/Task311Commands.java#L56), [CoordinationSession.process](../../../src/main/java/ru/moipis/workflow/engine/CoordinationSession.java#L232).
 
@@ -31,13 +31,14 @@
 
 ## 3-2. Техническое обслуживание и ремонт (ТОиР)
 
-[Текст для выступления по шести диаграммам](tor/README.md).
+[Текст для выступления по диаграммам ТОиР](tor/README.md).
 
 | Схема | Для чего показать | Файлы |
 | --- | --- | --- |
 | Взаимодействие с системой | Выбрать оборудование, начать ТОиР, зафиксировать дефект и замеры, провести испытания и приёмку. | [SVG](tor/rendered/business-sequence.svg) · [PlantUML](tor/business-sequence.puml) |
 | Состав агрегата СУГ | Показать наследование паспорта и шаблона, состав агрегата и допуски измерений. | [SVG](tor/rendered/composition.svg) · [PlantUML](tor/composition.puml) |
 | Обмен событиями | Проследить, как дефект узла открывает ТОиР и запускает ревизию обоих узлов. | [SVG](tor/rendered/events.svg) · [PlantUML](tor/events.puml) |
+| Доставка событий при дефекте двигателя | Проследить выполнение команды, переходы по событиям и связанные записи журнала. | [SVG](tor/rendered/event-delivery.svg) · [PlantUML](tor/event-delivery.puml) |
 | Состояния агрегата | Показать этапы ТОиР, роли и условия возврата в эксплуатацию. | [SVG](tor/rendered/aggregate.svg) · [PlantUML](tor/aggregate.puml) |
 | Состояния электродвигателя | Проследить ремонт, ввод замера изоляции и испытание. | [SVG](tor/rendered/motor.svg) · [PlantUML](tor/motor.puml) |
 | Состояния подшипникового узла | Проследить ремонт, ввод замера виброскорости и виброконтроль. | [SVG](tor/rendered/bearing.svg) · [PlantUML](tor/bearing.puml) |
