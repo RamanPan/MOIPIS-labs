@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ТОиР оборудования СУГ</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/tor.css">
+</head>
+<body>
+<main class="tor">
+  <header class="tor-header">
+    <h1>ТОиР оборудования СУГ</h1>
+    <div class="tor-tools">
+      <label>Пользователь<select id="user"></select></label>
+      <button id="refresh" type="button">Обновить</button>
+    </div>
+  </header>
+  <div id="status" role="status" aria-live="polite">Загрузка…</div>
+  <div class="tor-workspace">
+    <section class="tor-panel" aria-labelledby="equipment-title">
+      <h2 id="equipment-title">Оборудование</h2>
+      <label>Поиск по номеру или марке<input id="search" type="search"></label>
+      <label>Подвид<select id="class-filter"></select></label>
+      <label>Этап<select id="state-filter"></select></label>
+      <div id="equipment" class="tor-equipment"></div>
+    </section>
+    <section class="tor-panel" aria-labelledby="object-title">
+      <h2 id="object-title">Карточка оборудования</h2>
+      <div id="object"></div>
+      <form id="command" hidden>
+        <label>Операция<select id="operation" required></select></label>
+        <div id="fields" class="tor-fields"></div>
+        <button id="send" type="submit">Выполнить</button>
+      </form>
+    </section>
+  </div>
+  <section class="tor-panel tor-journal" aria-labelledby="journal-title">
+    <div class="tor-journal-header">
+      <h2 id="journal-title">Журнал операций</h2>
+      <a href="/api/tor/journal/download" download="journal.jsonl">Скачать JSONL</a>
+    </div>
+    <div class="tor-tools">
+      <label>Оборудование<select id="journal-object"></select></label>
+      <label>Исход<select id="journal-outcome">
+        <option value="">Все</option><option value="SUCCESS">Успех</option>
+        <option value="REJECTED">Отказ</option><option value="ERROR">Ошибка</option>
+      </select></label>
+    </div>
+    <ol id="journal" class="tor-entries"></ol>
+  </section>
+</main>
+<script type="module" src="/js/tor.js"></script>
+</body>
+</html>

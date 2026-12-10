@@ -1,0 +1,38 @@
+@startuml
+title 3-1-2 · Доставка события о повторной проверке
+hide footbox
+skinparam shadowing false
+skinparam defaultFontSize 14
+skinparam maxMessageSize 240
+
+actor "Проверяющий" as User
+boundary CoordinationWebController as Web
+control CoordinationSession as Session
+queue "Очередь событий" as Events
+participant CoordinationJournal as Journal
+database "journal.jsonl" as Log
+
+User -> Web : Назначить повторную проверку
+Web -> Session : revise
+Session -> Session : Проверить право перехода\nи найти получателей по связи orders
+Session -> Journal : ACTION revise · результат команды
+Journal -> Log : Добавить запись
+
+opt Команда принята
+  Session -> Session : Заказчик verified → checking
+  Session -[#2166A8]> Events : Поставить customer_changed\nот заказчика для каждого связанного заказа
+  loop Доставка событий по порядку добавления
+    Session -[#2166A8]> Events : Взять следующее событие
+    Events --[#2166A8]> Session : customer_changed\nзаказчик → заказ
+    Session -> Session : Проверить, что заказ готов к подтверждению\nи связан с отправителем по связи customer
+    Session -> Journal : EVENT customer_changed · результат доставки
+    Journal -> Log : Добавить запись\nparentId указывает на ACTION revise
+    opt Переход по событию разрешён
+      Session -> Session : Заказ ready → preparing
+    end
+  end
+end
+
+Session --> Web : Результаты команды и доставок
+Web --> User : Результат повторной проверки
+@enduml

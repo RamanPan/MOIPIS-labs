@@ -1,0 +1,919 @@
+{
+  "catalog": {
+    "schemaVersion": 1,
+    "classes": [
+      {
+        "id": "aggregate",
+        "title": "Агрегат СУГ",
+        "parameters": [
+          {
+            "id": "brand",
+            "title": "Марка",
+            "type": "string"
+          },
+          {
+            "id": "type",
+            "title": "Тип",
+            "type": "string"
+          },
+          {
+            "id": "year",
+            "title": "Год выпуска",
+            "type": "integer"
+          },
+          {
+            "id": "serial",
+            "title": "Заводской номер",
+            "type": "string"
+          },
+          {
+            "id": "position",
+            "title": "Позиция по схеме",
+            "type": "string"
+          },
+          {
+            "id": "facility",
+            "title": "Объект",
+            "type": "string",
+            "default": "ООО «ГазТрансСервис», насосно-компрессорное отделение ГНС"
+          },
+          {
+            "id": "temperature",
+            "title": "Температура, °C",
+            "type": "decimal"
+          }
+        ]
+      },
+      {
+        "id": "pump",
+        "title": "Насос",
+        "parentId": "aggregate",
+        "parameters": [
+          {
+            "id": "temperature",
+            "title": "Температура, °C",
+            "type": "decimal",
+            "max": 60
+          }
+        ]
+      },
+      {
+        "id": "compressor",
+        "title": "Компрессор",
+        "parentId": "aggregate",
+        "parameters": [
+          {
+            "id": "temperature",
+            "title": "Температура, °C",
+            "type": "decimal",
+            "max": 80
+          }
+        ]
+      },
+      {
+        "id": "motor",
+        "title": "Приводной электродвигатель",
+        "parameters": [
+          {
+            "id": "insulation",
+            "title": "Сопротивление изоляции, МОм",
+            "type": "decimal",
+            "min": 5
+          }
+        ]
+      },
+      {
+        "id": "bearing",
+        "title": "Подшипниковый узел",
+        "parameters": [
+          {
+            "id": "vibration",
+            "title": "Виброскорость, мм/с",
+            "type": "decimal",
+            "max": 4.5
+          }
+        ]
+      }
+    ],
+    "roles": [
+      {
+        "id": "mechanic",
+        "title": "Слесарь"
+      },
+      {
+        "id": "electrician",
+        "title": "Электромонтёр"
+      },
+      {
+        "id": "reviewer",
+        "title": "Старший механик"
+      }
+    ],
+    "users": [
+      {
+        "id": "morozov",
+        "name": "Морозов А. П.",
+        "roles": [
+          "mechanic"
+        ]
+      },
+      {
+        "id": "ilyin",
+        "name": "Ильин Д. В.",
+        "roles": [
+          "electrician"
+        ]
+      },
+      {
+        "id": "egorov",
+        "name": "Егоров К. Л.",
+        "roles": [
+          "reviewer"
+        ]
+      }
+    ],
+    "templates": [
+      {
+        "id": "aggregate-process",
+        "title": "Эксплуатация и ТОиР агрегата",
+        "classId": "aggregate",
+        "createRoles": [
+          "mechanic"
+        ],
+        "actions": [
+          {
+            "id": "begin",
+            "title": "Начать ТОиР"
+          },
+          {
+            "id": "sign",
+            "title": "Подписать выполнение"
+          },
+          {
+            "id": "accept",
+            "title": "Принять в эксплуатацию"
+          },
+          {
+            "id": "rework",
+            "title": "Вернуть на доработку"
+          }
+        ],
+        "predicates": [
+          {
+            "id": "temperature_ok",
+            "title": "Температура в допуске",
+            "operator": "in_range",
+            "parameterId": "temperature"
+          },
+          {
+            "id": "motor_ready",
+            "title": "Двигатель исправен",
+            "operator": "=",
+            "value": "ready",
+            "relatedProcess": {
+              "link": "motor",
+              "field": "state",
+              "aggregate": "all"
+            }
+          },
+          {
+            "id": "motor_tested",
+            "title": "Двигатель прошёл профильное испытание",
+            "operator": "=",
+            "value": "test_motor",
+            "relatedProcess": {
+              "link": "motor",
+              "field": "last_action",
+              "aggregate": "all"
+            }
+          },
+          {
+            "id": "motor_value",
+            "title": "Двигатель имеет замер в допуске",
+            "operator": "in_range",
+            "relatedProcess": {
+              "link": "motor",
+              "field": "parameter",
+              "parameterId": "insulation",
+              "aggregate": "all"
+            }
+          },
+          {
+            "id": "bearing_ready",
+            "title": "Подшипниковый узел исправен",
+            "operator": "=",
+            "value": "ready",
+            "relatedProcess": {
+              "link": "bearing",
+              "field": "state",
+              "aggregate": "all"
+            }
+          },
+          {
+            "id": "bearing_tested",
+            "title": "Подшипниковый узел прошёл профильное испытание",
+            "operator": "=",
+            "value": "test_bearing",
+            "relatedProcess": {
+              "link": "bearing",
+              "field": "last_action",
+              "aggregate": "all"
+            }
+          },
+          {
+            "id": "bearing_value",
+            "title": "Подшипниковый узел имеет замер в допуске",
+            "operator": "in_range",
+            "relatedProcess": {
+              "link": "bearing",
+              "field": "parameter",
+              "parameterId": "vibration",
+              "aggregate": "all"
+            }
+          }
+        ],
+        "states": [
+          {
+            "id": "operating",
+            "title": "В эксплуатации",
+            "roles": [
+              "mechanic",
+              "reviewer"
+            ],
+            "initial": true,
+            "editParameters": false
+          },
+          {
+            "id": "maintenance",
+            "title": "ТОиР",
+            "roles": [
+              "mechanic"
+            ],
+            "initial": false,
+            "editParameters": [
+              "temperature"
+            ]
+          },
+          {
+            "id": "inspection",
+            "title": "Приёмка",
+            "roles": [
+              "reviewer"
+            ],
+            "initial": false,
+            "editParameters": false
+          }
+        ],
+        "transitions": [
+          {
+            "from": "operating",
+            "action": "begin",
+            "to": "maintenance",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          },
+          {
+            "from": "maintenance",
+            "action": "sign",
+            "to": "inspection",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": []
+          },
+          {
+            "from": "inspection",
+            "action": "accept",
+            "to": "operating",
+            "roles": [
+              "reviewer"
+            ],
+            "emit": [],
+            "condition": {
+              "groups": [
+                [
+                  {
+                    "predicateId": "temperature_ok",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "motor_ready",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "motor_tested",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "motor_value",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "bearing_ready",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "bearing_tested",
+                    "negated": false
+                  },
+                  {
+                    "predicateId": "bearing_value",
+                    "negated": false
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "from": "inspection",
+            "action": "rework",
+            "to": "maintenance",
+            "roles": [
+              "reviewer"
+            ],
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          }
+        ],
+        "eventTransitions": [
+          {
+            "from": "operating",
+            "event": "node_fault",
+            "sourceLink": "motor",
+            "to": "maintenance",
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          },
+          {
+            "from": "maintenance",
+            "event": "node_fault",
+            "sourceLink": "motor",
+            "to": "maintenance",
+            "emit": []
+          },
+          {
+            "from": "inspection",
+            "event": "node_fault",
+            "sourceLink": "motor",
+            "to": "maintenance",
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          },
+          {
+            "from": "operating",
+            "event": "node_fault",
+            "sourceLink": "bearing",
+            "to": "maintenance",
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          },
+          {
+            "from": "maintenance",
+            "event": "node_fault",
+            "sourceLink": "bearing",
+            "to": "maintenance",
+            "emit": []
+          },
+          {
+            "from": "inspection",
+            "event": "node_fault",
+            "sourceLink": "bearing",
+            "to": "maintenance",
+            "emit": [
+              {
+                "event": "review_started",
+                "recipientLink": "motor"
+              },
+              {
+                "event": "review_started",
+                "recipientLink": "bearing"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "motor-process",
+        "title": "Ревизия двигателя",
+        "classId": "motor",
+        "createRoles": [
+          "mechanic",
+          "electrician"
+        ],
+        "actions": [
+          {
+            "id": "fault_motor",
+            "title": "Зафиксировать дефект"
+          },
+          {
+            "id": "repair_motor",
+            "title": "Устранить дефект и подписать работы"
+          },
+          {
+            "id": "test_motor",
+            "title": "Проверить изоляцию"
+          }
+        ],
+        "predicates": [
+          {
+            "id": "value_ok",
+            "title": "Замер в допуске",
+            "operator": "in_range",
+            "parameterId": "insulation"
+          }
+        ],
+        "states": [
+          {
+            "id": "ready",
+            "title": "Исправен",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "initial": true,
+            "editParameters": false
+          },
+          {
+            "id": "review",
+            "title": "Ревизия",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "initial": false,
+            "editParameters": [
+              "insulation"
+            ]
+          },
+          {
+            "id": "fault",
+            "title": "Неисправен",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "initial": false,
+            "editParameters": [
+              "insulation"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "from": "ready",
+            "action": "fault_motor",
+            "to": "fault",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "emit": [
+              {
+                "event": "node_fault",
+                "recipientLink": "owner"
+              }
+            ]
+          },
+          {
+            "from": "review",
+            "action": "fault_motor",
+            "to": "fault",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "emit": [
+              {
+                "event": "node_fault",
+                "recipientLink": "owner"
+              }
+            ]
+          },
+          {
+            "from": "fault",
+            "action": "repair_motor",
+            "to": "review",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "emit": []
+          },
+          {
+            "from": "review",
+            "action": "test_motor",
+            "to": "ready",
+            "roles": [
+              "mechanic",
+              "electrician"
+            ],
+            "emit": [],
+            "condition": {
+              "groups": [
+                [
+                  {
+                    "predicateId": "value_ok",
+                    "negated": false
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "eventTransitions": [
+          {
+            "from": "ready",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "review",
+            "emit": []
+          },
+          {
+            "from": "review",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "review",
+            "emit": []
+          },
+          {
+            "from": "fault",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "fault",
+            "emit": []
+          }
+        ]
+      },
+      {
+        "id": "bearing-process",
+        "title": "Ревизия подшипников",
+        "classId": "bearing",
+        "createRoles": [
+          "mechanic"
+        ],
+        "actions": [
+          {
+            "id": "fault_bearing",
+            "title": "Зафиксировать дефект"
+          },
+          {
+            "id": "repair_bearing",
+            "title": "Устранить дефект и подписать работы"
+          },
+          {
+            "id": "test_bearing",
+            "title": "Провести виброконтроль"
+          }
+        ],
+        "predicates": [
+          {
+            "id": "value_ok",
+            "title": "Замер в допуске",
+            "operator": "in_range",
+            "parameterId": "vibration"
+          }
+        ],
+        "states": [
+          {
+            "id": "ready",
+            "title": "Исправен",
+            "roles": [
+              "mechanic"
+            ],
+            "initial": true,
+            "editParameters": false
+          },
+          {
+            "id": "review",
+            "title": "Ревизия",
+            "roles": [
+              "mechanic"
+            ],
+            "initial": false,
+            "editParameters": [
+              "vibration"
+            ]
+          },
+          {
+            "id": "fault",
+            "title": "Неисправен",
+            "roles": [
+              "mechanic"
+            ],
+            "initial": false,
+            "editParameters": [
+              "vibration"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "from": "ready",
+            "action": "fault_bearing",
+            "to": "fault",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": [
+              {
+                "event": "node_fault",
+                "recipientLink": "owner"
+              }
+            ]
+          },
+          {
+            "from": "review",
+            "action": "fault_bearing",
+            "to": "fault",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": [
+              {
+                "event": "node_fault",
+                "recipientLink": "owner"
+              }
+            ]
+          },
+          {
+            "from": "fault",
+            "action": "repair_bearing",
+            "to": "review",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": []
+          },
+          {
+            "from": "review",
+            "action": "test_bearing",
+            "to": "ready",
+            "roles": [
+              "mechanic"
+            ],
+            "emit": [],
+            "condition": {
+              "groups": [
+                [
+                  {
+                    "predicateId": "value_ok",
+                    "negated": false
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "eventTransitions": [
+          {
+            "from": "ready",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "review",
+            "emit": []
+          },
+          {
+            "from": "review",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "review",
+            "emit": []
+          },
+          {
+            "from": "fault",
+            "event": "review_started",
+            "sourceLink": "owner",
+            "to": "fault",
+            "emit": []
+          }
+        ]
+      }
+    ],
+    "objects": [],
+    "history": []
+  },
+  "objects": [
+    {
+      "id": "НС-704",
+      "classId": "pump",
+      "values": {
+        "brand": "Corken FD-150",
+        "type": "Насос вихревой СУГ",
+        "year": 2021,
+        "serial": "НС-704",
+        "position": "Н-1"
+      }
+    },
+    {
+      "id": "ЭД-41",
+      "classId": "motor"
+    },
+    {
+      "id": "ПУ-01",
+      "classId": "bearing"
+    },
+    {
+      "id": "КМ-319",
+      "classId": "compressor",
+      "values": {
+        "brand": "Corken 291",
+        "type": "Компрессор поршневой СУГ",
+        "year": 2020,
+        "serial": "КМ-319",
+        "position": "К-2"
+      }
+    },
+    {
+      "id": "ЭД-55",
+      "classId": "motor"
+    },
+    {
+      "id": "ПУ-08",
+      "classId": "bearing"
+    },
+    {
+      "id": "НС-812",
+      "classId": "pump",
+      "values": {
+        "brand": "ЦНГ-70М-1",
+        "type": "Насос центробежный СУГ",
+        "year": 2022,
+        "serial": "НС-812",
+        "position": "Н-3"
+      }
+    },
+    {
+      "id": "ЭД-62",
+      "classId": "motor"
+    },
+    {
+      "id": "ПУ-14",
+      "classId": "bearing"
+    }
+  ],
+  "inheritTemplates": true,
+  "composition": {
+    "slots": [
+      {
+        "name": "motor",
+        "ownerClass": "aggregate",
+        "nodeClass": "motor",
+        "count": 1
+      },
+      {
+        "name": "bearing",
+        "ownerClass": "aggregate",
+        "nodeClass": "bearing",
+        "count": 1
+      }
+    ],
+    "owners": {
+      "НС-704": {
+        "motor": [
+          "ЭД-41"
+        ],
+        "bearing": [
+          "ПУ-01"
+        ]
+      },
+      "КМ-319": {
+        "motor": [
+          "ЭД-55"
+        ],
+        "bearing": [
+          "ПУ-08"
+        ]
+      },
+      "НС-812": {
+        "motor": [
+          "ЭД-62"
+        ],
+        "bearing": [
+          "ПУ-14"
+        ]
+      }
+    }
+  },
+  "metadataFields": [
+    {
+      "id": "journalRow",
+      "title": "№ строки",
+      "type": "integer",
+      "actions": []
+    },
+    {
+      "id": "work",
+      "title": "Наименование работ",
+      "type": "text",
+      "actions": [
+        "begin",
+        "sign",
+        "accept",
+        "fault_bearing"
+      ]
+    },
+    {
+      "id": "plannedDate",
+      "title": "По графику",
+      "type": "date",
+      "actions": [
+        "begin",
+        "accept",
+        "fault_bearing"
+      ]
+    },
+    {
+      "id": "actualDate",
+      "title": "Фактически",
+      "type": "date",
+      "actions": [
+        "begin",
+        "accept",
+        "fault_bearing"
+      ]
+    },
+    {
+      "id": "defect",
+      "title": "Выявленный дефект",
+      "type": "text",
+      "actions": [
+        "fault_motor",
+        "fault_bearing",
+        "sign",
+        "rework",
+        "accept"
+      ]
+    },
+    {
+      "id": "resolvedDate",
+      "title": "Дата устранения",
+      "type": "date",
+      "actions": [
+        "repair_motor",
+        "repair_bearing",
+        "accept"
+      ]
+    },
+    {
+      "id": "resolution",
+      "title": "Устранение дефекта",
+      "type": "text",
+      "actions": [
+        "repair_motor",
+        "repair_bearing",
+        "accept"
+      ]
+    },
+    {
+      "id": "temperatureSource",
+      "title": "Формулировка замера температуры",
+      "type": "text",
+      "actions": [
+        "accept"
+      ]
+    }
+  ]
+}

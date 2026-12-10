@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * <p>Два сценария из исходного in-process набора (маппинг {@code HANDLER_ERROR}/{@code ENGINE_CLOSED},
  * и доказательство того, что хендлер не был вызван) нуждаются в хуке на уровне Java без REST-эквивалента
- * и остаются white-box тестами в {@code lab1/src/test}.
+ * и остаются white-box тестами в {@code all_labs/src/test}.
  *
  * <p>Сценарии со стандартным seed-набором делят один процесс сервера на весь прогон ({@link SharedServer})
  * и создают себе собственные объекты вместо мутации общих seed-объектов; сценарии с собственной фикстурой

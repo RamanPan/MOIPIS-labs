@@ -149,11 +149,11 @@ public final class WorkflowServerProcess implements AutoCloseable {
     }
 
     /**
-     * Определяет каталог проекта {@code lab1} (через system property, env переменную или путь по умолчанию).
+     * Определяет каталог проекта {@code all_labs} (через system property, env переменную или путь по умолчанию).
      */
     static Path lab1Directory() {
         String override = System.getProperty("lab1.dir", System.getenv("LAB1_DIR"));
-        Path directory = override != null ? Path.of(override) : Path.of("").toAbsolutePath().resolveSibling("lab1");
+        Path directory = override != null ? Path.of(override) : Path.of("").toAbsolutePath().resolveSibling("all_labs");
         if (!Files.isRegularFile(directory.resolve("pom.xml"))) {
             throw new IllegalStateException("Expected the workflow-engine project at " + directory
                     + "; set -Dlab1.dir or LAB1_DIR to override");

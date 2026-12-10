@@ -1,0 +1,42 @@
+@startuml
+title 3-2 · Состав агрегата СУГ
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F5F8FD
+  BorderColor #405C82
+}
+
+class "Агрегат СУГ\naggregate" as Aggregate <<модель>> {
+  brand, type, year, serial, position
+  facility
+  temperature : °C
+}
+class "Насос\npump" as Pump <<модель>> {
+  temperature ≤ 60 °C
+}
+class "Компрессор\ncompressor" as Compressor <<модель>> {
+  temperature ≤ 80 °C
+}
+class "Приводной электродвигатель\nmotor" as Motor <<модель>> {
+  insulation ≥ 5 МОм
+}
+class "Подшипниковый узел\nbearing" as Bearing <<модель>> {
+  vibration ≤ 4,5 мм/с
+}
+
+Aggregate <|-- Pump
+Aggregate <|-- Compressor
+Aggregate "1" *-- "1" Motor : motor
+Aggregate "1" *-- "1" Bearing : bearing
+
+legend bottom
+  Насос и компрессор наследуют паспорт и шаблон aggregate-process.
+  Предел температуры определяется по фактическому классу агрегата.
+  Каждый узел связан ровно с одним владельцем через обратную связь owner.
+  Замер вне допуска можно записать. Допуск проверяется при испытании и приёмке.
+endlegend
+@enduml

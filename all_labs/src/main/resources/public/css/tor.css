@@ -1,0 +1,61 @@
+.tor {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 36px);
+  color: #172e35;
+}
+.tor h1 { font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 0; }
+.tor h2 { font-size: 1.25rem; margin: 0 0 .75rem; }
+.tor h3 { margin: .5rem 0; }
+.tor-header, .tor-journal-header, .tor-tools {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+}
+.tor-journal-header { align-items: baseline; }
+.tor-tools { justify-content: flex-start; }
+.tor-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: 1rem;
+}
+.tor-panel {
+  background: white;
+  border: 1px solid #c9dadd;
+  border-radius: .75rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.tor-journal { margin-top: 1rem; }
+.tor label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; min-width: 0; }
+.tor input, .tor select { width: 100%; min-width: 0; }
+.tor input, .tor select, .tor button {
+  max-width: 100%;
+  border: 1px solid #a9c1c5;
+  border-radius: .45rem;
+  padding: .5rem;
+  font: inherit;
+}
+.tor button { background: #e8f4f3; color: #123737; cursor: pointer; }
+.tor button[aria-pressed="true"], #send { background: #155e63; color: white; }
+.tor button:disabled { opacity: .6; cursor: default; }
+.tor-panel > label, #command > label { margin-bottom: .65rem; }
+.tor-equipment, .tor-fields { display: grid; gap: .6rem; }
+.tor-equipment button { text-align: left; }
+.tor-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: .75rem; }
+.tor dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .25rem .75rem; }
+.tor dd { margin: 0; }
+.tor dt, .tor small { color: #45636a; }
+.tor ol { padding-left: 1.25rem; }
+.tor-entries li { padding: .65rem .25rem; border-bottom: 1px solid #dfe9eb; }
+.tor-entries p { margin: .25rem 0; }
+.tor :focus-visible { outline: 2px solid #1b7a99; outline-offset: 3px; }
+#status { min-height: 2.5rem; padding: .5rem 0; }
+#status[data-error="true"] { color: #982723; }
+#command { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #dfe9eb; }
+@media (max-width: 680px) {
+  .tor-workspace { grid-template-columns: 1fr; }
+  .tor-tools > label { flex: 1 1 140px; min-width: 0; }
+}

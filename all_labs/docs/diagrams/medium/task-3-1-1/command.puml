@@ -1,0 +1,36 @@
+@startuml
+title 3-1-1 · Запуск и выполнение команды Б.3
+hide footbox
+skinparam shadowing false
+skinparam defaultFontSize 14
+skinparam maxMessageSize 240
+
+actor "Пользователь" as User
+boundary Task311ApiController as Web
+participant Task311Commands as Commands
+control CoordinationSession as Session
+participant CoordinationJournal as Journal
+database "journal.jsonl" as Log
+
+User -> Web : Запустить процесс или выполнить действие
+Web -> Commands : Передать JSON команды
+Commands -> Session : Передать разобранную команду
+
+alt Корректная команда START
+  Session -> Session : Проверить право запуска и отсутствие процесса
+else Корректная команда ACTION
+  Session -> Session : Проверить роль и условия перехода
+else Неверный тип или обязательные поля
+  Session -> Session : Определить ошибку INVALID_COMMAND
+end
+
+Session -> Journal : Записать результат команды
+Journal -> Log : Добавить запись JSONL
+opt Команда принята и результат записан
+  Session -> Session : Установить начальный или следующий этап заказа
+end
+
+Session --> Commands : Результат
+Commands --> Web : Результат
+Web --> User : Результат или причина отказа
+@enduml
