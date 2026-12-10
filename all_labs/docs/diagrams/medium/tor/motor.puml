@@ -1,0 +1,31 @@
+@startuml
+title 3-2 · Ревизия электродвигателя
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam state {
+  BackgroundColor #F5F8FD
+  BorderColor #405C82
+}
+
+state "Исправен\nready" as ready #E3F3E8
+state "Ревизия\nreview" as review
+review : доступен ввод insulation
+state "Неисправен\nfault" as fault #FFF2D5
+fault : доступен ввод insulation
+
+[*] --> ready : start
+ready --> review : review_started [от owner]
+review --> review : review_started [от owner]
+fault --> fault : review_started [от owner]
+ready --> fault : fault_motor / node_fault владельцу
+review --> fault : fault_motor / node_fault владельцу
+fault --> review : repair_motor / подписать работы
+review --> ready : test_motor [изоляция ≥ 5 МОм]
+
+legend bottom
+  Слесарь и электромонтёр могут запустить процесс, записать замер и выполнить действие.
+  После успешного испытания test_motor сохраняется как последнее действие.
+  При замере вне допуска испытание отклоняется. Узел остаётся в review.
+endlegend
+@enduml

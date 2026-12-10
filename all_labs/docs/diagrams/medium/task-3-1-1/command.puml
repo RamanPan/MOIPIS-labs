@@ -1,64 +1,36 @@
 @startuml
-!pragma teoz true
 title 3-1-1 · Запуск и выполнение команды Б.3
 hide footbox
 skinparam shadowing false
-skinparam defaultFontSize 13
-skinparam ParticipantPadding 6
-skinparam maxMessageSize 170
+skinparam defaultFontSize 14
+skinparam maxMessageSize 240
 
 actor "Пользователь" as User
-boundary "Браузер" as Browser
-participant "Task311WebApplication\nTask311ApiController" as Web
-participant CoordinationScenario as Scenario
-database "task-3-1-1.json\nИсходные данные" as Seed
-participant "CatalogService\nTemplateCatalogService" as Catalog
+boundary Task311ApiController as Web
 participant Task311Commands as Commands
 control CoordinationSession as Session
-participant WorkflowAccessPolicy as Roles
-participant "DefaultCondition\nEvaluator" as Evaluator
-collections "Память сеанса\nОбъекты, шаблоны,\nснимки процессов" as Memory
 participant CoordinationJournal as Journal
-database "journal.jsonl\nРезультаты команд" as Log
+database "journal.jsonl" as Log
 
-group Загрузка веб-сеанса
-  Web -> Scenario : task311() / openTask311()
-  Scenario -> Seed : Прочитать JSON
-  Seed --> Scenario : Каталог и объекты
-  Scenario -> Catalog : Проверить модели
-  Scenario -> Session : Создать сеанс
-  Session -> Memory : Загрузить исходные данные\n(процессы ещё не запущены)
+User -> Web : Запустить процесс или выполнить действие
+Web -> Commands : Передать JSON команды
+Commands -> Session : Передать разобранную команду
+
+alt Корректная команда START
+  Session -> Session : Проверить право запуска и отсутствие процесса
+else Корректная команда ACTION
+  Session -> Session : Проверить роль и условия перехода
+else Неверный тип или обязательные поля
+  Session -> Session : Определить ошибку INVALID_COMMAND
 end
 
-User -> Browser : Запуск или действие
-Browser -> Web : POST /api/commands
-Web -> Commands : submit(rawCommand)
-Commands -> Session : submit(...)\nТип, ID и исходный JSON
-
-opt Команда имеет обязательные поля
-  Session -> Memory : Найти объект, шаблон его класса и снимок
-  alt START
-    Session -> Roles : hasRole(user, createRoles)
-    Session -> Session : Выбрать начальное состояние
-  else ACTION
-    Session -> Roles : requireStateAccess(user, state)
-    Session -> Session : Найти переходы по состоянию и действию
-    opt У перехода задано условие
-      Session -> Session : Вычислить ДНФ
-      Session -> Evaluator : evaluatePredicate(...)
-      Evaluator -> Catalog : getEffectiveParameters(classId)
-    end
-    Session -> Session : Выбрать единственный подходящий переход
-  end
+Session -> Journal : Записать результат команды
+Journal -> Log : Добавить запись JSONL
+opt Команда принята и результат записан
+  Session -> Session : Установить начальный или следующий этап заказа
 end
 
-Session -> Journal : append(Entry)\nSUCCESS, REJECTED или ERROR
-Journal -> Log : Дописать строку JSONL
-opt Шаг принят и запись успешна
-  Session -> Memory : Сохранить ProcessSnapshot
-end
-Session --> Commands : Entry
-Commands --> Web : Результат команды
-Web --> Browser : HTTP-ответ с результатом
-Browser --> User : Состояние или причина отказа
+Session --> Commands : Результат
+Commands --> Web : Результат
+Web --> User : Результат или причина отказа
 @enduml

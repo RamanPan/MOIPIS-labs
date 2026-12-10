@@ -1,0 +1,76 @@
+@startuml
+title 3-2 · Классы исполнения ТОиР
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F5F8FD
+  BorderColor #405C82
+}
+
+class TorDemoApplication
+class TorWebController
+class CoordinationScenario {
+  {static} + tor() : CoordinationScenario
+  + open(log) : CoordinationSession
+}
+class CatalogService {
+  + getEffectiveParameters(classId) : Map
+}
+class TemplateCatalogService {
+  {static} + templatesByClass(...) : Map
+}
+class CompositionIndex {
+  ~ targets(object, name) : List<String>
+}
+class CoordinationSession {
+  - processes : Map<String, ProcessSnapshot>
+  - values : Map<String, Map<String, JsonNode>>
+  - queue : Queue<ProcessMessage>
+  + submit(command) : Result
+  + view(userId) : View
+  - relatedMatches(predicate, object) : boolean
+}
+class DefaultConditionEvaluator {
+  {static} + evaluateDnf(...) : boolean
+  + evaluatePredicate(predicate, context) : boolean
+}
+class CoordinationJournal {
+  ~ append(entry)
+  + entries() : List<Entry>
+}
+class "CoordinationSession\n.ProcessSnapshot" as ProcessSnapshot <<record>> {
+  stateId : String
+  lastActionId : String
+}
+class "CoordinationSession\n.Command" as Command <<record>> {
+  type, userId, objectId, actionId, parameterId : String
+  value, metadata : JsonNode
+}
+class "CoordinationSession\n.Result" as Result <<record>> {
+  command : Entry
+  deliveries : List<Entry>
+}
+
+TorDemoApplication ..> CoordinationSession : команды из сценария
+TorWebController --> CoordinationSession : команды HTTP
+CoordinationScenario ..> CatalogService : параметры классов
+CoordinationScenario ..> TemplateCatalogService : выбор шаблона с наследованием
+CoordinationScenario ..> CompositionIndex : проверка состава
+CoordinationScenario ..> CoordinationSession : создаёт сеанс
+CoordinationSession --> CompositionIndex : адресаты и допустимые источники
+CoordinationSession --> DefaultConditionEvaluator : ДНФ и локальные предикаты
+DefaultConditionEvaluator --> CatalogService : допуски фактического класса
+CoordinationSession --> CoordinationJournal : запись исходов в JSONL
+CoordinationSession *-- "0..*" ProcessSnapshot : по ID объекта
+CoordinationSession ..> Command : принимает
+CoordinationSession ..> Result : возвращает
+
+legend bottom
+  Сеанс хранит замеры отдельно от снимков. relatedMatches использует именованные
+  связи, чтобы проверить этап, последнее действие или текущий параметр узла.
+  При сбое записи доставки в ТОиР сеанс прекращает приём команд.
+endlegend
+@enduml

@@ -142,6 +142,7 @@ function renderFields() {
     }
   }
   for (const field of data.metadataFields) {
+    if (field.id === 'journalRow') continue;
     if (field.actions.length === 0 || (type === 'action' && field.actions.includes(id))) {
       const control = input('meta-' + field.id, field.title, field.type === 'integer' ? 'number' : field.type);
       if (field.type === 'integer') control.min = '1';
@@ -152,15 +153,10 @@ function renderFields() {
 function journal() {
   const filter = byId('journal-object').value;
   const ids = filter ? [filter, ...nodes(object(filter))] : [];
-  const row = byId('journal-row').value;
   const outcome = byId('journal-outcome').value;
-  const rowByEntry = new Map(data.journal.map(entry => [entry.id, entry.metadata?.journalRow]));
-  for (const entry of data.journal) {
-    if (entry.parentId) rowByEntry.set(entry.id, rowByEntry.get(entry.parentId));
-  }
   const matches = data.journal.filter(entry => (!filter || ids.includes(entry.objectId))
-    && (!row || String(rowByEntry.get(entry.id)) === row) && (!outcome || entry.outcome === outcome));
-  const rendered = matches.slice().reverse().map(entry => journalEntry(entry, rowByEntry));
+    && (!outcome || entry.outcome === outcome));
+  const rendered = matches.slice().reverse().map(journalEntry);
   const shown = new Set(matches.map(entry => entry.id));
   const related = new Set();
   const entries = new Map(data.journal.map(entry => [entry.id, entry]));
@@ -171,19 +167,18 @@ function journal() {
     }
   }
   for (const entry of data.journal) {
-    if (related.has(entry.id)) rendered.push(journalEntry(entry, rowByEntry));
+    if (related.has(entry.id)) rendered.push(journalEntry(entry));
   }
   byId('journal').replaceChildren(...(rendered.length ? rendered : [tag('li', 'Записей пока нет.')]));
 }
 
-function journalEntry(entry, rowByEntry) {
+function journalEntry(entry) {
   const item = tag('li');
   item.id = 'entry-' + entry.id;
   item.tabIndex = -1;
-  const rowId = rowByEntry.get(entry.id);
   const title = data.actions.find(action => action.id === entry.actionId)?.title
     ?? ({ START: 'Запуск', UPDATE_PARAMETER: 'Замер', EVENT: entry.eventName })[entry.kind];
-  item.append(tag('strong', [entry.objectId, title, outcomes[entry.outcome], rowId && 'строка ' + rowId]
+  item.append(tag('strong', [entry.objectId, title, outcomes[entry.outcome]]
     .filter(Boolean).join(' · ')));
   item.append(tag('p', (entry.before ?? '—') + ' → ' + (entry.after ?? '—')));
   if (entry.userId) {
@@ -198,6 +193,7 @@ function journalEntry(entry, rowByEntry) {
   }
   if (entry.metadata) {
     for (const [key, value] of Object.entries(entry.metadata)) {
+      if (key === 'journalRow') continue;
       const field = data.metadataFields.find(candidate => candidate.id === key);
       item.append(tag('p', (field?.title ?? key) + ' · ' + (value == null ? '—' :
         typeof value === 'object' ? stringifyJson(value) : value)));
@@ -321,7 +317,7 @@ operation.addEventListener('change', renderFields);
 for (const id of ['search', 'class-filter', 'state-filter']) {
   byId(id).addEventListener('input', () => { if (data) { equipment(); lock(busy); } });
 }
-for (const id of ['journal-object', 'journal-row', 'journal-outcome']) {
+for (const id of ['journal-object', 'journal-outcome']) {
   byId(id).addEventListener('input', () => { if (data) journal(); });
 }
 refreshView();

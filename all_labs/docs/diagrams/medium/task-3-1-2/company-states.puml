@@ -9,7 +9,7 @@ skinparam state {
 }
 left to right direction
 
-state "На проверке\nchecking" as checking
+state "Проверка заказчика\nchecking" as checking
 state "Заказчик проверен\nverified" as verified #E3F3E8
 
 [*] --> checking : start
@@ -17,7 +17,7 @@ checking --> verified : approve
 verified --> checking : revise / emit customer_changed\nполучателям из orders
 
 legend bottom
-  Пользовательские действия выполняет проверяющий.
+  Запуск и пользовательские действия выполняет проверяющий.
   approve сохраняется как последнее успешное действие заказчика.
   При пустой orders команда revise отклоняется.
   Если адресат есть, отказ доставки фиксируется отдельной записью.

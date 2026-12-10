@@ -1,0 +1,31 @@
+@startuml
+title 3-2 · Ревизия подшипникового узла
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontSize 15
+skinparam state {
+  BackgroundColor #F5F8FD
+  BorderColor #405C82
+}
+
+state "Исправен\nready" as ready #E3F3E8
+state "Ревизия\nreview" as review
+review : доступен ввод vibration
+state "Неисправен\nfault" as fault #FFF2D5
+fault : доступен ввод vibration
+
+[*] --> ready : start
+ready --> review : review_started [от owner]
+review --> review : review_started [от owner]
+fault --> fault : review_started [от owner]
+ready --> fault : fault_bearing / node_fault владельцу
+review --> fault : fault_bearing / node_fault владельцу
+fault --> review : repair_bearing / подписать работы
+review --> ready : test_bearing [виброскорость ≤ 4,5 мм/с]
+
+legend bottom
+  Слесарь запускает процесс, записывает замер и выполняет действия.
+  После успешного испытания test_bearing сохраняется как последнее действие.
+  При замере вне допуска виброконтроль отклоняется. Узел остаётся в review.
+endlegend
+@enduml

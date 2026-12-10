@@ -35,63 +35,74 @@ def run(browser, base, artifacts):
     browser.wait("document.querySelectorAll('#equipment button').length === 3")
     browser.click("#equipment button:nth-child(2)")
     assert browser.evaluate("document.querySelector('#target').value") == "НС-704"
+    assert browser.evaluate("document.querySelector('#journal-row') === null")
+    assert browser.evaluate("document.querySelector('[name=meta-journalRow]') === null")
 
-    def submit(action, row=None, value=None, error=False):
+    def submit(action, value=None, error=False):
         browser.wait("!document.querySelector('#send').disabled")
         browser.set_value("#operation", action, "change")
-        if row:
-            browser.set_value("[name=meta-journalRow]", str(row))
         if value is not None:
             browser.set_value("[name=value]", str(value))
         browser.click("#send")
         browser.wait("!document.querySelector('#send').disabled && document.querySelector('#status').textContent !== 'Отправка…'")
         assert browser.evaluate("document.querySelector('#status').dataset.error") == str(error).lower()
 
-    submit("start")
+    response = browser.evaluate("""
+      fetch('/api/tor/commands', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'start', userId: 'morozov', objectId: 'НС-704',
+          metadata: { journalRow: 37, work: 'Контрольный запуск' } })
+      }).then(response => response.json())
+    """)
+    assert response["command"]["outcome"] == "SUCCESS"
+    browser.click("#refresh")
+    browser.wait("document.querySelector('#journal').textContent.includes('Контрольный запуск')")
+    assert browser.evaluate("!document.querySelector('#journal').textContent.includes('37')")
+    assert browser.evaluate("document.querySelector('[name=meta-journalRow]') === null")
     for node in ("ЭД-41", "ПУ-01"):
         browser.set_value("#target", node, "change")
         submit("start")
     browser.set_value("#target", "НС-704", "change")
-    submit("action:begin", 1)
+    submit("action:begin")
     assert browser.evaluate("document.querySelectorAll('#journal a[href^=\"#entry-\"]').length") == 2
     browser.click('#journal a[href^="#entry-"]')
     browser.wait("document.querySelector(location.hash)?.textContent.includes('Начать ТОиР')")
     browser.evaluate("window.scrollTo(0, 0)")
-    submit("update_parameter:temperature", 1, 64)
+    submit("update_parameter:temperature", 64)
     for node, measurement, value, action in (
         ("ЭД-41", "insulation", 28, "test_motor"),
         ("ПУ-01", "vibration", 2.3, "test_bearing"),
     ):
         browser.set_value("#target", node, "change")
-        submit("update_parameter:" + measurement, 1, value)
-        submit("action:" + action, 1)
+        submit("update_parameter:" + measurement, value)
+        submit("action:" + action)
     browser.set_value("#target", "НС-704", "change")
-    submit("action:sign", 1)
+    submit("action:sign")
     browser.set_value("#user", "egorov", "change")
     browser.wait("Array.from(document.querySelector('#operation').options).some(o => o.value === 'action:accept')")
-    submit("action:accept", 1, error=True)
-    assert browser.evaluate("document.querySelector('[name=meta-journalRow]').value") == "1"
+    submit("action:accept", error=True)
     assert "64" in browser.evaluate("document.querySelector('#status').textContent")
     browser.screenshot(artifacts / "rejected-acceptance.png")
-    submit("action:rework", 1)
+    submit("action:rework")
     browser.set_value("#user", "morozov", "change")
     browser.wait("Array.from(document.querySelector('#operation').options).some(o => o.value === 'update_parameter:temperature')")
-    submit("update_parameter:temperature", 1, 42)
+    submit("update_parameter:temperature", 42)
     for node, action in (("ЭД-41", "test_motor"), ("ПУ-01", "test_bearing")):
         browser.set_value("#target", node, "change")
-        submit("action:" + action, 1)
+        submit("action:" + action)
     browser.set_value("#target", "НС-704", "change")
-    submit("action:sign", 1)
+    submit("action:sign")
     browser.set_value("#user", "egorov", "change")
     browser.wait("Array.from(document.querySelector('#operation').options).some(o => o.value === 'action:accept')")
-    submit("action:accept", 1)
+    submit("action:accept")
 
-    browser.set_value("#journal-row", "1")
+    browser.set_value("#journal-object", "НС-704")
+    browser.set_value("#journal-outcome", "SUCCESS")
     assert browser.evaluate("document.querySelector('#journal').textContent.includes('64 → 42')")
     exported = browser.evaluate("fetch(document.querySelector('a[download]').href).then(r => r.text())")
     entries = [json.loads(line) for line in exported.splitlines()]
     assert entries[-1]["after"] == "operating"
-    assert entries[-1]["metadata"]["journalRow"] == 1
+    assert entries[0]["metadata"]["journalRow"] == 37
     assert entries[-1]["roles"] == ["reviewer"]
     assert sum(entry["kind"] == "EVENT" for entry in entries) == 4
     snapshot = get_json(base, "/api/tor?userId=egorov")
@@ -107,12 +118,11 @@ def run(browser, base, artifacts):
     """)
     assert browser.evaluate("document.documentElement.scrollWidth === 390"), overflow
     browser.screenshot(artifacts / "mobile.png")
-    browser.set_value("#journal-row", "")
     browser.set_value("#user", "morozov", "change")
     browser.wait("!document.querySelector('#user').disabled")
     browser.click("#equipment button:nth-child(3)")
     submit("start")
-    submit("action:begin", 3, error=True)
+    submit("action:begin", error=True)
     assert "ЭД-62" in browser.evaluate("document.querySelector('#status').textContent")
     assert "ПУ-14" in browser.evaluate("document.querySelector('#status').textContent")
 
@@ -132,7 +142,8 @@ def main():
         base = wait_for(lambda: re.search(r"Task 3-2: (http://127\.0\.0\.1:\d+)",
                                           server_log.read_text(encoding="utf-8", errors="replace")), server).group(1)
         import tempfile
-        profile = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=artifacts, prefix="chrome-")))
+        profile = Path(stack.enter_context(tempfile.TemporaryDirectory(
+            dir=artifacts, prefix="chrome-", ignore_cleanup_errors=os.name == "nt")))
         chrome = subprocess.Popen([find_browser(), "--headless=new", "--remote-debugging-port=0",
                                    "--remote-allow-origins=http://localhost", "--no-first-run",
                                    "--disable-gpu", "--window-size=1440,1000",

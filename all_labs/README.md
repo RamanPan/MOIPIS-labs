@@ -79,7 +79,7 @@ mvn -Ptask-3-1-1 compile exec:java
 python src/test/browser/task_3_1_1_smoke.py --url http://127.0.0.1:7071
 ```
 
-Материалы для сдачи — [пояснительная записка](docs/report.md),
+Материалы для сдачи — [пояснительная записка](docs/report/md-format/report-3-1-1.md),
 [электронный отчёт PDF](docs/report-3-1-1.pdf) и
 [титульный лист для печати](docs/title-3-1-1.pdf).
 
@@ -138,7 +138,7 @@ action manager order-1 confirm
 `parentId` записи `EVENT` с `id` породившей записи. Для своей конфигурации
 передайте путь через `-Dexec.args`. Пример JSON находится в
 [coordination-3-1-2.json](src/main/resources/seed/coordination-3-1-2.json).
-В [отчёте](docs/report-3-1-2.md) приведены диаграммы и результаты запуска.
+В [отчёте](docs/report/md-format/report-3-1-2.md) приведены диаграммы и результаты запуска.
 
 ### Веб-режим первой редакции
 
@@ -510,7 +510,7 @@ mvn compile exec:java
 
 ## Документация и диаграммы
 
-- [Пояснительная записка](docs/report.md) по актуальному заданию 3-1-1.
+- [Пояснительная записка](docs/report/md-format/report-3-1-1.md) по актуальному заданию 3-1-1.
 - [Ответы к защите](docs/defense-questions.md): десять вопросов и памятка по веб-расширению.
 - [Архитектура ядра](docs/architecture.md) и [пакеты](docs/packages.md).
 - [Требования веб-интерфейса](docs/CODEX_UI_WORKFLOW_B3.md) и [план интеграции](docs/ui-integration-plan.md).
@@ -550,7 +550,7 @@ mvn compile exec:java
 
 ## Лабораторная работа 3-2. ТОиР оборудования СУГ
 
-Вариант 3 воспроизводит пять строк [учебного журнала насосов и компрессоров](../tasks/tor_samples/03_pumps_compressors_gost_54982.md). Конфигурация описывает состав, шаблоны, роли и допуски. [Отчёт DOCX](docs/MOIPIS_lab_3_2_report.docx) · [Исходный текст и схемы](docs/report-3-2.md).
+Вариант 3 воспроизводит пять строк [учебного журнала насосов и компрессоров](../tasks/tor_samples/03_pumps_compressors_gost_54982.md). Конфигурация описывает состав, шаблоны, роли и допуски. [Отчёт DOCX](docs/report/MOIPIS_lab_3_2_report.docx) · [Исходный текст и схемы](docs/report/md-format/report-3-2.md).
 
 Из каталога `lab1` с JDK 21:
 
