@@ -27,8 +27,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * и создают себе собственные объекты вместо мутации общих seed-объектов; сценарии с собственной фикстурой
  * ({@link Fixtures}) продолжают поднимать отдельный процесс под свой {@code store.json}.
  */
-@Epic("Workflow REST API")
-@Feature("Контракт ошибок REST")
 @ExtendWith(SharedServer.class)
 class ErrorHandlingBlackBoxTest {
     @TempDir
@@ -63,7 +61,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Чужая роль и ложное условие отклоняются без изменения объекта/истории/файла")
+    @Epic("Процесс заказа (3-1-1)")
+    @DisplayName("[Lab 3.1.1] Чужая роль и ложное условие отклоняются без изменения объекта/истории/файла")
+    @Feature("Lab 3.1.1")
     @Story("Права и условия перехода")
     @Severity(SeverityLevel.CRITICAL)
     void wrongRoleAndFalseConditionDoNotChangeObjectsHistoryOrFile() throws Exception {
@@ -94,7 +94,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Несуществующее, служебное и недоступное из текущего состояния действие — 409 INVALID_ACTION, не CONDITION_NOT_MET")
+    @Epic("Процесс заказа (3-1-1)")
+    @DisplayName("[Lab 3.1.1] Несуществующее, служебное и недоступное из текущего состояния действие — 409 INVALID_ACTION, не CONDITION_NOT_MET")
+    @Feature("Lab 3.1.1")
     @Story("Права и условия перехода")
     @Severity(SeverityLevel.CRITICAL)
     void invalidActionsAreRejectedAsInvalidActionNotConditionNotMet() throws Exception {
@@ -122,7 +124,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Некорректные тела запросов и типы параметров дают единый формат 400")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Некорректные тела запросов и типы параметров дают единый формат 400")
+    @Feature("Common")
     @Story("Валидация входных данных")
     @Severity(SeverityLevel.CRITICAL)
     void requestShapeAndParameterTypeErrorsHaveOneJsonFormat() throws Exception {
@@ -155,7 +159,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Отсутствующие объекты, классы, маршруты и пользователи дают 404")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Отсутствующие объекты, классы, маршруты и пользователи дают 404")
+    @Feature("Common")
     @Story("404 для отсутствующих ресурсов")
     @Severity(SeverityLevel.NORMAL)
     void missingResourcesAndUsersReturn404() throws Exception {
@@ -177,7 +183,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Создание в классе без собственного шаблона — конфликт, а не 404/500")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Создание в классе без собственного шаблона — конфликт, а не 404/500")
+    @Feature("Common")
     @Story("Конфликты конфигурации процесса")
     @Severity(SeverityLevel.NORMAL)
     void classWithoutAProcessIsAConflictAndDoesNotChangeStore() throws Exception {
@@ -194,7 +202,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Шаблон без initial-состояния остаётся серверной ошибкой TEMPLATE_ERROR")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Шаблон без initial-состояния остаётся серверной ошибкой TEMPLATE_ERROR")
+    @Feature("Common")
     @Story("Конфликты конфигурации процесса")
     @Severity(SeverityLevel.NORMAL)
     void invalidConfiguredTemplateRemainsAServerError() throws Exception {
@@ -214,7 +224,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Read-only и финальное состояние блокируют редактирование/действия")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Read-only и финальное состояние блокируют редактирование/действия")
+    @Feature("Common")
     @Story("Права и условия перехода")
     @Severity(SeverityLevel.CRITICAL)
     void readOnlyAndTerminalStatesAreCheckedByTheBackend() throws Exception {
@@ -251,7 +263,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("null очищает значение; большие числа не теряют точность через HTTP")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] null очищает значение; большие числа не теряют точность через HTTP")
+    @Feature("Common")
     @Story("Точность данных через HTTP")
     @Severity(SeverityLevel.NORMAL)
     void nullClearsAValueAndExactJsonNumbersSurviveHttp() throws Exception {
@@ -286,7 +300,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Числовой userId — 400, корректный userId без роли — 403")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Числовой userId — 400, корректный userId без роли — 403")
+    @Feature("Common")
     @Story("Валидация входных данных")
     @Severity(SeverityLevel.NORMAL)
     void numericIdentifiersAndCreationWithoutARoleAreRejected() throws Exception {
@@ -307,7 +323,9 @@ class ErrorHandlingBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Неоднозначный переход — 409 TEMPLATE_ERROR, а не первый совпавший")
+    @Epic("Процесс заказа (3-1-1)")
+    @DisplayName("[Lab 3.1.1] Неоднозначный переход — 409 TEMPLATE_ERROR, а не первый совпавший")
+    @Feature("Lab 3.1.1")
     @Story("Конфликты конфигурации процесса")
     @Severity(SeverityLevel.NORMAL)
     void ambiguousTransitionsAreReportedAsAConflictWithoutChangingTheStore() throws Exception {

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code store.json} на диске, с сервером, каждый раз запускаемым как отдельный процесс ОС.
  */
 @Epic("Workflow REST API")
-@Feature("Запуск и устойчивость хранения")
+@Feature("Common")
 class PersistenceBlackBoxTest {
     @TempDir
     Path directory;
@@ -32,7 +32,7 @@ class PersistenceBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Значения и история переживают полный перезапуск приложения")
+    @DisplayName("[Common] Значения и история переживают полный перезапуск приложения")
     @Story("Перезапуск сохраняет данные")
     @Severity(SeverityLevel.CRITICAL)
     void restartingTheApplicationPreservesValuesHistoryAndTheSavedState() throws Exception {
@@ -70,7 +70,7 @@ class PersistenceBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Повреждённый существующий store.json не сбрасывается при старте")
+    @DisplayName("[Common] Повреждённый существующий store.json не сбрасывается при старте")
     @Story("Защита существующего хранилища при сбое")
     @Severity(SeverityLevel.CRITICAL)
     void corruptedExistingStoreIsNotResetOnStartup() throws Exception {
@@ -88,7 +88,7 @@ class PersistenceBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Занятый порт не даёт стартовать и не трогает существующий store.json")
+    @DisplayName("[Common] Занятый порт не даёт стартовать и не трогает существующий store.json")
     @Story("Защита существующего хранилища при сбое")
     @Severity(SeverityLevel.NORMAL)
     void occupiedPortDoesNotRewriteAnExistingStore() throws Exception {

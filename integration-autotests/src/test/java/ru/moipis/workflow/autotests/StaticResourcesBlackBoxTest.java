@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * один процесс сервера на весь прогон ({@link SharedServer}) вместо отдельного процесса на тест.
  */
 @Epic("Workflow REST API")
-@Feature("Статика и dashboard")
+@Feature("Common")
 @ExtendWith(SharedServer.class)
 class StaticResourcesBlackBoxTest {
     /**
@@ -28,7 +28,7 @@ class StaticResourcesBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Cytoscape WebJar и JS-модули dashboard отдаются с правильным типом")
+    @DisplayName("[Common] Cytoscape WebJar и JS-модули dashboard отдаются с правильным типом")
     @Story("JS-модули и библиотеки")
     @Severity(SeverityLevel.MINOR)
     void servesLocalCytoscapeAndOrderModules() throws Exception {
@@ -50,7 +50,7 @@ class StaticResourcesBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Статический ресурс отдаётся без заголовка CORS")
+    @DisplayName("[Common] Статический ресурс отдаётся без заголовка CORS")
     @Story("Заголовки статических ресурсов")
     @Severity(SeverityLevel.MINOR)
     void servesStaticResourcesWithoutCors() throws Exception {
@@ -67,7 +67,7 @@ class StaticResourcesBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Главная страница dashboard и её CSS/JS отдаются с верным Content-Type")
+    @DisplayName("[Common] Главная страница dashboard и её CSS/JS отдаются с верным Content-Type")
     @Story("Главная страница dashboard")
     @Severity(SeverityLevel.NORMAL)
     void servesDashboardAndItsLocalCssAndJavascript() throws Exception {
@@ -91,7 +91,7 @@ class StaticResourcesBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Неизвестный путь /api/** остаётся JSON 404, не HTML-страницей")
+    @DisplayName("[Common] Неизвестный путь /api/** остаётся JSON 404, не HTML-страницей")
     @Story("Разделение API и статики")
     @Severity(SeverityLevel.NORMAL)
     void keepsApi404AsJson() throws Exception {

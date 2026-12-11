@@ -22,13 +22,13 @@ import static org.junit.jupiter.api.Assertions.*;
  * команды подаются в stdin, результат проверяется по строкам stdout и по JSONL-журналу на диске.
  *
  * <p>Режим {@code -Pweb}, который использует {@link WorkflowApiBlackBoxTest}, координацию процессов не
- * поддерживает, поэтому эти сценарии вынесены в отдельный класс. Демонстрационная конфигурация: заказ
+ * поддерживает, поэтому эти сценарии вынесены в отдельный класс. Эпик каждого теста совпадает с меткой
+ * {@code [Lab …]}: сценарии 3-1-2 остаются в эпике 3-1-2, а правила команды {@code start} помечены как 3-1-1.
+ * Демонстрационная конфигурация: заказ
  * {@code order-1} (связь {@code customer} → {@code company-1}) и заказчик {@code company-1} (связь
  * {@code orders} → {@code order-1}); пользователи {@code manager} (ведёт заказ) и {@code reviewer}
  * (ведёт проверку заказчика).
  */
-@Epic("Взаимодействующие процессы (3-1-2)")
-@Feature("Координация процессов через консольное приложение")
 class CoordinationBlackBoxTest {
     private static final String ORDER = "order-1";
     private static final String COMPANY = "company-1";
@@ -68,7 +68,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("submit отклоняется, пока заказчик не одобрен, и проходит после approve и повторной команды")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] submit отклоняется, пока заказчик не одобрен, и проходит после approve и повторной команды")
+    @Feature("Lab 3.1.2")
     @Story("Условия по связанному процессу")
     @Severity(SeverityLevel.CRITICAL)
     void submitIsRejectedUntilTheCustomerIsApprovedAndThenSucceedsOnRetry() throws Exception {
@@ -97,7 +99,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Незапущенный процесс заказчика делает условие ложным")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Незапущенный процесс заказчика делает условие ложным")
+    @Feature("Lab 3.1.2")
     @Story("Условия по связанному процессу")
     @Severity(SeverityLevel.NORMAL)
     void submitIsRejectedWhileTheCustomerProcessIsNotStarted() throws Exception {
@@ -122,7 +126,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("revise порождает событие, которое возвращает заказ из ready в preparing; маршрут доходит до done")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] revise порождает событие, которое возвращает заказ из ready в preparing; маршрут доходит до done")
+    @Feature("Lab 3.1.2")
     @Story("События между процессами")
     @Severity(SeverityLevel.CRITICAL)
     void reviseEmitsAnEventThatReturnsTheOrderToPreparingAndTheRouteReachesDone() throws Exception {
@@ -165,7 +171,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Отклонённое исходное действие не порождает событий")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Отклонённое исходное действие не порождает событий")
+    @Feature("Lab 3.1.2")
     @Story("События между процессами")
     @Severity(SeverityLevel.CRITICAL)
     void rejectedSourceActionsProduceNoEvents() throws Exception {
@@ -197,7 +205,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Пустая связь получателей отклоняет исходный переход до изменений")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Пустая связь получателей отклоняет исходный переход до изменений")
+    @Feature("Lab 3.1.2")
     @Story("События между процессами")
     @Severity(SeverityLevel.CRITICAL)
     void emptyRecipientLinkRejectsTheSourceTransitionBeforeAnyChange() throws Exception {
@@ -228,7 +238,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Незапущенный получатель: источник выполнен, отказ доставки записан отдельно")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Незапущенный получатель: источник выполнен, отказ доставки записан отдельно")
+    @Feature("Lab 3.1.2")
     @Story("Отказ доставки")
     @Severity(SeverityLevel.CRITICAL)
     void deliveryToANotStartedRecipientIsRejectedAndTheSourceStays() throws Exception {
@@ -258,7 +270,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Нет подходящего обработчика события в состоянии получателя")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Нет подходящего обработчика события в состоянии получателя")
+    @Feature("Lab 3.1.2")
     @Story("Отказ доставки")
     @Severity(SeverityLevel.NORMAL)
     void deliveryWithoutAMatchingHandlerIsRejectedAndTheRecipientIsUnchanged() throws Exception {
@@ -281,7 +295,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Завершённый получатель отклоняет доставку события")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Завершённый получатель отклоняет доставку события")
+    @Feature("Lab 3.1.2")
     @Story("Отказ доставки")
     @Severity(SeverityLevel.NORMAL)
     void deliveryToAFinishedRecipientIsRejected() throws Exception {
@@ -307,7 +323,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Отказ одного получателя не препятствует доставке другому")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] Отказ одного получателя не препятствует доставке другому")
+    @Feature("Lab 3.1.2")
     @Story("Отказ доставки")
     @Severity(SeverityLevel.CRITICAL)
     void oneRejectedRecipientDoesNotBlockDeliveryToTheOthers() throws Exception {
@@ -337,7 +355,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("По parentId события в журнале находится породившая его команда")
+    @Epic("Взаимодействующие процессы (3-1-2)")
+    @DisplayName("[Lab 3.1.2] По parentId события в журнале находится породившая его команда")
+    @Feature("Lab 3.1.2")
     @Story("Журнал")
     @Severity(SeverityLevel.CRITICAL)
     void theJournalLinksTheEventToTheCommandThatCausedIt() throws Exception {
@@ -383,7 +403,9 @@ class CoordinationBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Правила команды start: роль, повторный запуск, неизвестный объект")
+    @Epic("Процесс заказа (3-1-1)")
+    @DisplayName("[Lab 3.1.1] Правила команды start: роль, повторный запуск, неизвестный объект")
+    @Feature("Lab 3.1.1")
     @Story("Запуск процессов")
     @Severity(SeverityLevel.NORMAL)
     void startCommandRulesAreEnforcedAndEveryRefusalIsLogged() throws Exception {

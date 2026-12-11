@@ -31,8 +31,6 @@ import static org.junit.jupiter.api.Assertions.*;
  * общих с другими тестами. Сценарии с собственной фикстурой ({@link Fixtures}) продолжают поднимать
  * отдельный процесс, так как им нужен свой {@code store.json} с нестандартной конфигурацией шаблонов.
  */
-@Epic("Workflow REST API")
-@Feature("Классы, шаблоны и объекты процессов")
 @ExtendWith(SharedServer.class)
 class WorkflowApiBlackBoxTest {
     @TempDir
@@ -54,7 +52,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Справочники пользователей и классов возвращают актуальные данные сида")
+    @Epic("Процесс заказа (3-1-1)")
+    @DisplayName("[Lab 3.1.1] Справочники пользователей и классов возвращают актуальные данные сида")
+    @Feature("Lab 3.1.1")
     @Story("Справочники: пользователи и классы")
     @Severity(SeverityLevel.NORMAL)
     void returnsActualUsersAndInheritedClassParameters() throws Exception {
@@ -89,7 +89,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Создание объекта без проверки диапазона и его появление в списке/истории")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Создание объекта без проверки диапазона и его появление в списке/истории")
+    @Feature("Common")
     @Story("Объекты: список и создание")
     @Severity(SeverityLevel.CRITICAL)
     void listsSeedOrdersAndCreatesWithoutRangeValidation() throws Exception {
@@ -125,7 +127,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Подклассы используют шаблон родителя, пока не скопирован свой")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Подклассы используют шаблон родителя, пока не скопирован свой")
+    @Feature("Common")
     @Story("Наследование шаблонов процессов")
     @Severity(SeverityLevel.NORMAL)
     void inheritedSubclassesShareTheParentClassTemplateByDefault() throws Exception {
@@ -150,7 +154,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Скопированный шаблон виден только у своего подкласса, не у соседа")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Скопированный шаблон виден только у своего подкласса, не у соседа")
+    @Feature("Common")
     @Story("Наследование шаблонов процессов")
     @Severity(SeverityLevel.CRITICAL)
     void classCatalogReportsACopiedTemplateWithoutDroppingTheOriginalForSiblings() throws Exception {
@@ -170,7 +176,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Базовый класс можно создавать после появления у него своего шаблона")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Базовый класс можно создавать после появления у него своего шаблона")
+    @Feature("Common")
     @Story("Наследование шаблонов процессов")
     @Severity(SeverityLevel.NORMAL)
     void baseClassBecomesAvailableWhenItHasAnActualTemplate() throws Exception {
@@ -197,7 +205,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Граф процесса и доступ по ролям отражают реальное состояние объекта")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Граф процесса и доступ по ролям отражают реальное состояние объекта")
+    @Feature("Common")
     @Story("Граф процесса и права доступа")
     @Severity(SeverityLevel.CRITICAL)
     void returnsInheritedProcessAndAccessWithoutEvaluatingFalseConditions() throws Exception {
@@ -246,7 +256,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Команды PATCH/action дают ровно одну запись истории каждая, видимую сразу")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Команды PATCH/action дают ровно одну запись истории каждая, видимую сразу")
+    @Feature("Common")
     @Story("Команды изменения состояния и история")
     @Severity(SeverityLevel.CRITICAL)
     void commandsPersistStateValuesAndExactlyOneHistoryEntryBeforeResponding() throws Exception {
@@ -291,7 +303,9 @@ class WorkflowApiBlackBoxTest {
      */
     @Test
     @Description
-    @DisplayName("Сохранённый templateId объекта не меняется при появлении новой копии шаблона")
+    @Epic("Workflow REST API")
+    @DisplayName("[Common] Сохранённый templateId объекта не меняется при появлении новой копии шаблона")
+    @Feature("Common")
     @Story("Наследование шаблонов процессов")
     @Severity(SeverityLevel.NORMAL)
     void savedTemplateIdWinsOverNewSubclassTemplate() throws Exception {
