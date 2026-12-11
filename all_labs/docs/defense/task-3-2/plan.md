@@ -2,7 +2,7 @@
 
 **Вариант 3.** Восстановление процессов ТОиР насосов и компрессоров СУГ по пяти учебным строкам журнала приложения Ц.
 
-[Текст выступления](speech.md) · [Задание](../../../../tasks/task_3-2.md) · [Учебный журнал](../../../../tasks/tor_samples/03_pumps_compressors_gost_54982.md) · [Отчёт](../../report/md-format/report-3-2.md) · [Описания схем medium](../../diagrams/medium/tor/README.md)
+[Текст выступления](speech.md) · [Задание](../../../../tasks/task_3-2.md) · [Учебный журнал](../../../../tasks/tor_samples/03_pumps_compressors_gost_54982.md) · [Отчёт](../report/md-format/report-3-2.md) · [Описания схем medium](../../diagrams/medium/tor/README.md)
 
 ## Подготовка
 

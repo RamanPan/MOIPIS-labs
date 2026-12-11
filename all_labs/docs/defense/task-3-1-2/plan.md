@@ -2,7 +2,7 @@
 
 **Пример.** Подготовка заказа на поставку и проверка заказчика.
 
-[Текст выступления](speech.md) · [Задание](../../../../tasks/task_3-1-2.md) · [Отчёт](../../report/md-format/report-3-1-2.md) · [Описания схем medium](../../diagrams/medium/task-3-1-2/README.md)
+[Текст выступления](speech.md) · [Задание](../../../../tasks/task_3-1-2.md) · [Отчёт](../report/md-format/report-3-1-2.md) · [Описания схем medium](../../diagrams/medium/task-3-1-2/README.md)
 
 ## Подготовка
 
