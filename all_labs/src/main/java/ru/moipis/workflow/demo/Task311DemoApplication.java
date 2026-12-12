@@ -1,7 +1,7 @@
 package ru.moipis.workflow.demo;
 
-import ru.moipis.workflow.engine.CoordinationScenario;
 import ru.moipis.workflow.engine.Task311Commands;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.io.BufferedReader;
 import java.io.IOException;

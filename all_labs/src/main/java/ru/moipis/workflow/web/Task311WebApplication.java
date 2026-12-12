@@ -1,8 +1,8 @@
 package ru.moipis.workflow.web;
 
 import io.javalin.Javalin;
-import ru.moipis.workflow.engine.CoordinationScenario;
 import ru.moipis.workflow.engine.Task311Commands;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.io.IOException;
 import java.nio.file.Files;

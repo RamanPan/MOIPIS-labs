@@ -1,10 +1,15 @@
 package ru.moipis.workflow.engine;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.databind.node.IntNode;
 import com.fasterxml.jackson.databind.node.NullNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import ru.moipis.workflow.demo.TorDemoApplication;
+import ru.moipis.workflow.engine.model.record.CoordinationCommand;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -22,14 +27,14 @@ class TorScenarioTest {
         var templates = store.templates().stream().map(template -> {
             if (!template.classId().equals("motor")) return template;
             var states = template.states().stream().map(state -> state.id().equals("ready")
-                    ? new ru.moipis.workflow.template.model.StateDefinition(state.id(), state.title(), state.initial(),
+                    ? new ru.moipis.workflow.template.model.record.StateDefinition(state.id(), state.title(), state.initial(),
                             state.terminal(), state.roles(), java.util.Set.of("insulation"))
                     : state).toList();
-            return new ru.moipis.workflow.template.model.ProcessTemplate(template.id(), template.title(),
+            return new ru.moipis.workflow.template.model.record.ProcessTemplate(template.id(), template.title(),
                     template.classId(), template.createRoles(), template.actions(), template.predicates(), states,
                     template.transitions(), template.eventTransitions());
         }).toList();
-        var catalog = new ru.moipis.workflow.repository.model.StoreData(store.schemaVersion(), store.classes(),
+        var catalog = new ru.moipis.workflow.repository.model.record.StoreData(store.schemaVersion(), store.classes(),
                 store.roles(), store.users(), templates, store.objects(), store.history());
         var scenario = new CoordinationScenario(catalog, source.objects(), true, source.composition(), source.metadataFields());
         var session = scenario.open(temp.resolve("live-values.jsonl"));
@@ -42,7 +47,7 @@ class TorScenarioTest {
         session.action("morozov", "ПУ-01", "test_bearing");
         session.action("morozov", "НС-704", "sign");
         var motorBefore = session.findProcess("ЭД-41").orElseThrow();
-        assertEquals(new CoordinationSession.ProcessSnapshot("ready", "test_motor"), motorBefore);
+        assertEquals(new ProcessSnapshot("ready", "test_motor"), motorBefore);
         session.submit(measurement("ЭД-41", "insulation", 2));
         assertEquals(motorBefore, session.findProcess("ЭД-41").orElseThrow());
         assertEquals("CONDITION_NOT_MET", session.action("egorov", "НС-704", "accept").command().reason());
@@ -95,8 +100,8 @@ class TorScenarioTest {
         }
     }
 
-    private static CoordinationSession.Command measurement(String id, String parameter, int value) {
-        return new CoordinationSession.Command("update_parameter", "morozov", id, null, parameter,
+    private static CoordinationCommand measurement(String id, String parameter, int value) {
+        return new CoordinationCommand("update_parameter", "morozov", id, null, parameter,
                 IntNode.valueOf(value), null);
     }
 
@@ -105,7 +110,7 @@ class TorScenarioTest {
         var session = CoordinationScenario.tor().open(temp.resolve("journal.jsonl"));
         TorDemoApplication.run(session);
         var snapshot = session.snapshot();
-        var byId = new HashMap<String, CoordinationJournal.Entry>();
+        var byId = new HashMap<String, JournalEntry>();
         for (var entry : snapshot.journal()) {
             if (entry.parentId() != null) assertTrue(byId.containsKey(entry.parentId()));
             byId.put(entry.id(), entry);
@@ -113,7 +118,7 @@ class TorScenarioTest {
         var acceptances = snapshot.journal().stream()
                 .filter(e -> "accept".equals(e.actionId()) && e.outcome() == CoordinationJournal.Outcome.SUCCESS).toList();
         assertEquals(List.of("НС-704", "КМ-319", "НС-812", "НС-704", "КМ-319"),
-                acceptances.stream().map(CoordinationJournal.Entry::objectId).toList());
+                acceptances.stream().map(JournalEntry::objectId).toList());
         assertEquals(List.of("2026-02-12", "2026-04-19", "2026-07-05", "2026-10-09", "2026-11-20"),
                 acceptances.stream().map(e -> e.metadata().get("actualDate").asText()).toList());
         assertTrue(acceptances.stream().allMatch(e -> e.userId().equals("egorov") && e.roles().contains("reviewer")));

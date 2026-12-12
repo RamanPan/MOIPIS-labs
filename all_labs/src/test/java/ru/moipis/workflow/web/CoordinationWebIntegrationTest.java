@@ -1,29 +1,25 @@
 package ru.moipis.workflow.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.moipis.workflow.engine.CoordinationScenario;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
+import ru.moipis.workflow.web.record.CoordinationTestClient;
 
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoordinationWebIntegrationTest {
-    private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path temporary;
 
     @Test
     void exposesTheTwoProcessesAndCorrelatesTheEventWithItsCommand() throws Exception {
         Path journal = temporary.resolve("success.jsonl");
         try (var app = start(journal); var client = HttpClient.newHttpClient()) {
-            var api = new Api(client, app.port());
+            var api = new CoordinationTestClient(client, app.port());
             assertEquals("/coordination.html", api.get("/").headers().firstValue("Location").orElseThrow());
             assertEquals(200, api.get("/coordination.html").statusCode());
             assertTrue(api.state().path("processes").get(0).path("stateId").isNull());
@@ -58,7 +54,7 @@ class CoordinationWebIntegrationTest {
     @Test
     void keepsSuccessfulSourceTransitionVisibleWhenDeliveryIsRejected() throws Exception {
         try (var app = start(temporary.resolve("rejection.jsonl")); var client = HttpClient.newHttpClient()) {
-            var api = new Api(client, app.port());
+            var api = new CoordinationTestClient(client, app.port());
             api.command("start", "reviewer", "company-1", null, 200);
             api.command("action", "reviewer", "company-1", "approve", 200);
             JsonNode result = api.command("action", "reviewer", "company-1", "revise", 200);
@@ -76,31 +72,5 @@ class CoordinationWebIntegrationTest {
 
     private static CoordinationWebApplication start(Path journal) throws Exception {
         return CoordinationWebApplication.start(CoordinationScenario.demo(), journal, 0);
-    }
-
-    private record Api(HttpClient client, int port) {
-        JsonNode state() throws Exception {
-            var response = get("/api/coordination");
-            assertEquals(200, response.statusCode(), response.body());
-            return JSON.readTree(response.body());
-        }
-
-        HttpResponse<String> get(String path) throws Exception {
-            return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofString());
-        }
-
-        JsonNode command(String type, String user, String object, String action, int status) throws Exception {
-            var body = JSON.createObjectNode().put("type", type).put("userId", user).put("objectId", object);
-            if (action != null) body.put("actionId", action);
-            var request = request("/api/coordination/commands").header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(status, response.statusCode(), response.body());
-            return JSON.readTree(response.body());
-        }
-
-        private HttpRequest.Builder request(String path) {
-            return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
-        }
     }
 }

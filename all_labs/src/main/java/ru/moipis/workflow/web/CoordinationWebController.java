@@ -3,16 +3,23 @@ package ru.moipis.workflow.web;
 import io.javalin.config.RoutesConfig;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
-import ru.moipis.workflow.catalog.model.ObjectClassDefinition;
 import ru.moipis.workflow.catalog.model.UserDefinition;
-import ru.moipis.workflow.engine.ConfiguredObject;
+import ru.moipis.workflow.catalog.model.record.ObjectClassDefinition;
 import ru.moipis.workflow.engine.CoordinationJournal;
-import ru.moipis.workflow.engine.CoordinationScenario;
 import ru.moipis.workflow.engine.CoordinationSession;
 import ru.moipis.workflow.engine.WorkflowAccessPolicy;
-import ru.moipis.workflow.template.model.ProcessTemplate;
-import ru.moipis.workflow.template.model.StateDefinition;
-import ru.moipis.workflow.template.model.TransitionDefinition;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
+import ru.moipis.workflow.template.model.record.StateDefinition;
+import ru.moipis.workflow.template.model.record.TransitionDefinition;
+import ru.moipis.workflow.web.dto.coordination.record.CoordinationCommandRequest;
+import ru.moipis.workflow.web.dto.coordination.record.CoordinationDashboardDto;
+import ru.moipis.workflow.web.dto.coordination.record.CoordinationOperationDto;
+import ru.moipis.workflow.web.dto.coordination.record.CoordinationProcessDto;
+import ru.moipis.workflow.web.dto.coordination.record.CoordinationStageDto;
 
 import java.io.IOException;
 import java.util.List;
@@ -51,28 +58,28 @@ final class CoordinationWebController {
     /** Возвращает карточки обоих процессов и журнал из одного снимка сеанса. */
     private void snapshot(Context ctx) throws IOException {
         var snapshot = session.snapshot();
-        ctx.json(new Dashboard(objects.stream()
+        ctx.json(new CoordinationDashboardDto(objects.stream()
                 .map(object -> process(object, snapshot.processes().get(object.id()))).toList(), snapshot.journal()));
     }
 
-    private ProcessView process(ConfiguredObject object, CoordinationSession.ProcessSnapshot snapshot) {
+    private CoordinationProcessDto process(ConfiguredObject object, ProcessSnapshot snapshot) {
         String stateId = snapshot == null ? null : snapshot.stateId();
         String lastActionId = snapshot == null ? null : snapshot.lastActionId();
         var template = templates.get(object.classId());
         String classTitle = classTitles.get(object.classId());
         if (template == null) {
-            return new ProcessView(object.id(), classTitle, classTitle, null, null, List.of(), List.of(), object.links());
+            return new CoordinationProcessDto(object.id(), classTitle, classTitle, null, null, List.of(), List.of(), object.links());
         }
-        var states = template.states().stream().map(state -> new Stage(state.id(), state.title(), state.terminal())).toList();
-        return new ProcessView(object.id(), classTitle, template.title(), stateId, lastActionId, states,
+        var states = template.states().stream().map(state -> new CoordinationStageDto(state.id(), state.title(), state.terminal())).toList();
+        return new CoordinationProcessDto(object.id(), classTitle, template.title(), stateId, lastActionId, states,
                 operations(template, stateId), object.links());
     }
 
     /** Подбирает пользователя по роли и формирует операции для текущего состояния. */
-    private List<Operation> operations(ProcessTemplate template, String stateId) {
+    private List<CoordinationOperationDto> operations(ProcessTemplate template, String stateId) {
         if (stateId == null) {
             return users.stream().filter(user -> WorkflowAccessPolicy.hasRole(user, template.createRoles()))
-                    .limit(1).map(user -> new Operation("start", null, "Запустить процесс", user.id(), user.name()))
+                    .limit(1).map(user -> new CoordinationOperationDto("start", null, "Запустить процесс", user.id(), user.name()))
                     .toList();
         }
         StateDefinition state = template.states().stream().filter(candidate -> stateId.equals(candidate.id()))
@@ -84,7 +91,7 @@ final class CoordinationWebController {
         Set<String> outgoing = template.transitions().stream().filter(transition -> stateId.equals(transition.from()))
                 .map(TransitionDefinition::action).collect(Collectors.toSet());
         return template.actions().stream().filter(action -> outgoing.contains(action.id()))
-                .map(action -> new Operation("action", action.id(), action.title(), user.id(), user.name())).toList();
+                .map(action -> new CoordinationOperationDto("action", action.id(), action.title(), user.id(), user.name())).toList();
     }
 
     /**
@@ -92,7 +99,7 @@ final class CoordinationWebController {
      * Ответ включает исходную команду и все попытки доставки её событий.
      */
     private void command(Context ctx) throws IOException {
-        var request = ctx.bodyAsClass(Command.class);
+        var request = ctx.bodyAsClass(CoordinationCommandRequest.class);
         if (request == null || blank(request.type()) || blank(request.userId()) || blank(request.objectId())) {
             throw new BadRequestResponse("Укажите тип команды, пользователя и объект.");
         }
@@ -107,7 +114,7 @@ final class CoordinationWebController {
         ctx.status(httpStatus(result.command())).json(result);
     }
 
-    private static int httpStatus(CoordinationJournal.Entry entry) {
+    private static int httpStatus(JournalEntry entry) {
         if (entry.outcome() == CoordinationJournal.Outcome.SUCCESS) return 200;
         return switch (entry.reason()) {
             case "UNKNOWN_OBJECT", "UNKNOWN_USER" -> 404;
@@ -119,11 +126,4 @@ final class CoordinationWebController {
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
-
-    record Command(String type, String userId, String objectId, String actionId) {}
-    record Dashboard(List<ProcessView> processes, List<CoordinationJournal.Entry> journal) {}
-    record ProcessView(String id, String classTitle, String title, String stateId, String lastActionId,
-                       List<Stage> states, List<Operation> operations, Map<String, List<String>> links) {}
-    record Stage(String id, String title, boolean terminal) {}
-    record Operation(String type, String id, String title, String userId, String userName) {}
 }

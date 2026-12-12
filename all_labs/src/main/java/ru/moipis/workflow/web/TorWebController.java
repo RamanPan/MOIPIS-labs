@@ -4,11 +4,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.javalin.config.RoutesConfig;
 import io.javalin.http.Context;
-import ru.moipis.workflow.engine.CoordinationJournal.Entry;
-import ru.moipis.workflow.engine.CoordinationScenario;
 import ru.moipis.workflow.engine.CoordinationSession;
-import ru.moipis.workflow.engine.CoordinationSession.Command;
-import ru.moipis.workflow.web.dto.ApiError;
+import ru.moipis.workflow.engine.model.record.CoordinationCommand;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
+import ru.moipis.workflow.web.dto.record.ApiError;
 
 import java.io.IOException;
 import java.util.Map;
@@ -46,15 +46,15 @@ final class TorWebController {
     }
 
     private void submit(Context context) throws IOException {
-        Command command;
+        CoordinationCommand command;
         try {
             JsonNode body = mapper.readTree(context.body());
             if (body == null || !body.isObject()) {
                 response(context, 400, "INVALID_COMMAND", "Ожидается JSON-объект команды");
                 return;
             }
-            var parsed = mapper.treeToValue(body, Command.class);
-            command = new Command(parsed.type(), parsed.userId(), parsed.objectId(), parsed.actionId(),
+            var parsed = mapper.treeToValue(body, CoordinationCommand.class);
+            command = new CoordinationCommand(parsed.type(), parsed.userId(), parsed.objectId(), parsed.actionId(),
                     parsed.parameterId(), body.get("value"), body.get("metadata"));
         } catch (JsonProcessingException e) {
             response(context, 400, "INVALID_COMMAND", "Проверьте JSON и типы полей команды");
@@ -64,7 +64,7 @@ final class TorWebController {
         context.status(status(result.command())).json(result);
     }
 
-    private static int status(Entry entry) {
+    private static int status(JournalEntry entry) {
         if (entry.outcome() == ru.moipis.workflow.engine.CoordinationJournal.Outcome.SUCCESS) return 200;
         return switch (entry.reason()) {
             case "INVALID_COMMAND", "UNKNOWN_PARAMETER", "INVALID_PARAMETER_TYPE" -> 400;

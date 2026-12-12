@@ -3,6 +3,7 @@ package ru.moipis.workflow.autotests.utils;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ru.moipis.workflow.autotests.utils.record.StartupFailure;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -202,8 +203,5 @@ public final class WorkflowServerProcess implements AutoCloseable {
                 process.destroyForcibly();
             }
         }
-    }
-
-    public record StartupFailure(int exitCode, List<String> output) {
     }
 }

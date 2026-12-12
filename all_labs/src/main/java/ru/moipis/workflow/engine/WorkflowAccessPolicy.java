@@ -2,7 +2,7 @@ package ru.moipis.workflow.engine;
 
 import ru.moipis.workflow.catalog.model.UserDefinition;
 import ru.moipis.workflow.engine.exception.WorkflowException;
-import ru.moipis.workflow.template.model.StateDefinition;
+import ru.moipis.workflow.template.model.record.StateDefinition;
 
 import java.util.Set;
 
@@ -20,7 +20,7 @@ public final class WorkflowAccessPolicy {
         return user.roles() != null && roles != null && user.roles().stream().anyMatch(roles::contains);
     }
 
-    static boolean canAct(UserDefinition user, StateDefinition state) {
+    public static boolean canAct(UserDefinition user, StateDefinition state) {
         return !state.terminal() && hasRole(user, state.roles());
     }
 
@@ -28,7 +28,7 @@ public final class WorkflowAccessPolicy {
      * Требует незавершённый этап и роль, разрешённую на этом этапе.
      * При нарушении выбрасывает {@link WorkflowException} с кодом причины.
      */
-    static void requireStateAccess(UserDefinition user, StateDefinition state) {
+    public static void requireStateAccess(UserDefinition user, StateDefinition state) {
         if (state.terminal()) {
             throw new WorkflowException(FINAL_STATE, "Object is in final state: " + state.id());
         }

@@ -16,7 +16,7 @@
         <jackson.version>2.20.1</jackson.version>
         <junit.version>5.13.4</junit.version>
         <javalin.version>7.2.4</javalin.version>
-        <application.mainClass>ru.moipis.workflow.demo.DemoApplication</application.mainClass>
+        <application.mainClass>ru.moipis.workflow.old.demo.DemoApplication</application.mainClass>
     </properties>
 
     <dependencyManagement>
@@ -132,7 +132,7 @@
         <profile>
             <id>web</id>
             <properties>
-                <application.mainClass>ru.moipis.workflow.web.WebApplication</application.mainClass>
+                <application.mainClass>ru.moipis.workflow.old.web.WebApplication</application.mainClass>
             </properties>
         </profile>
     </profiles>

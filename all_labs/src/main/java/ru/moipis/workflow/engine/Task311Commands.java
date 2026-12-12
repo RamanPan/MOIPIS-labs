@@ -5,20 +5,21 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.TextNode;
-import ru.moipis.workflow.engine.CoordinationJournal.Entry;
 import ru.moipis.workflow.engine.CoordinationJournal.Kind;
-import ru.moipis.workflow.repository.model.StoreData;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.model.record.Task311Snapshot;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.repository.model.record.StoreData;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /** One command and audit boundary shared by the CLI and HTTP application. */
 public final class Task311Commands {
-    public record Snapshot(Map<String, CoordinationSession.ProcessSnapshot> processes, List<Entry> journal) {}
 
     private final StoreData catalog;
     private final List<ConfiguredObject> objects;
@@ -45,7 +46,7 @@ public final class Task311Commands {
 
     public List<ConfiguredObject> objects() { return objects; }
 
-    public synchronized Optional<CoordinationSession.ProcessSnapshot> findProcess(String objectId) {
+    public synchronized Optional<ProcessSnapshot> findProcess(String objectId) {
         return session.findProcess(objectId);
     }
 
@@ -53,7 +54,7 @@ public final class Task311Commands {
      * Разбирает JSON-команду запуска или действия и передаёт её в сеанс.
      * Если JSON повреждён, сохраняет исходную строку для записи об ошибке.
      */
-    public synchronized Entry submit(String rawCommand) throws IOException {
+    public synchronized JournalEntry submit(String rawCommand) throws IOException {
         JsonNode command;
         try {
             command = mapper.readTree(rawCommand);
@@ -73,14 +74,14 @@ public final class Task311Commands {
                 argument(command, "actionId"), command);
     }
 
-    public synchronized List<Entry> journal() throws IOException {
+    public synchronized List<JournalEntry> journal() throws IOException {
         return journal.entries();
     }
 
     /** Читает состояния процессов и журнал для отображения текущего сеанса. */
-    public synchronized Snapshot snapshot() throws IOException {
+    public synchronized Task311Snapshot snapshot() throws IOException {
         var snapshot = session.snapshot();
-        return new Snapshot(snapshot.processes(), snapshot.journal());
+        return new Task311Snapshot(snapshot.processes(), snapshot.journal());
     }
 
     public synchronized String journalText() throws IOException {

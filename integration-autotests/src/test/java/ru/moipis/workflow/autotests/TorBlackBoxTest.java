@@ -4,13 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.qameta.allure.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import ru.moipis.workflow.autotests.record.TorStep;
 import ru.moipis.workflow.autotests.utils.TorServerProcess;
 
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -77,9 +77,9 @@ class TorBlackBoxTest {
                 200, "START", objectId, null, initialState, "SUCCESS", null);
     }
 
-    private static Step run(TorServerProcess server, String body) throws Exception {
+    private static TorStep run(TorServerProcess server, String body) throws Exception {
         HttpResponse<String> response = server.send("POST", "/api/tor/commands", body);
-        return new Step(response.statusCode(), server.json(response));
+        return new TorStep(response.statusCode(), server.json(response));
     }
 
     private static JsonNode view(TorServerProcess server, String userId) throws Exception {
@@ -102,7 +102,7 @@ class TorBlackBoxTest {
         assertEquals(Set.of(actionIds), actual, object.path("actions").toString());
     }
 
-    private static void assertCommand(Step step, int status, String kind, String objectId, String before, String after,
+    private static void assertCommand(TorStep step, int status, String kind, String objectId, String before, String after,
                                       String outcome, String reason) {
         assertEquals(status, step.status(), step.body().toString());
         JsonNode entry = step.command();
@@ -135,7 +135,7 @@ class TorBlackBoxTest {
         assertEquals(parentId, entry.path("parentId").asText(), message);
     }
 
-    private static void assertMeasurement(Step step, String parameterId, String before, String after) {
+    private static void assertMeasurement(TorStep step, String parameterId, String before, String after) {
         assertEquals(200, step.status(), step.body().toString());
         JsonNode change = step.command().path("parameterChange");
         assertEquals("UPDATE_PARAMETER", step.command().path("kind").asText(), step.command().toString());
@@ -237,7 +237,7 @@ class TorBlackBoxTest {
             start(server, MECHANIC, PUMP_MOTOR, "ready");
             start(server, MECHANIC, PUMP_BEARING, "ready");
 
-            Step begin = run(server, action(MECHANIC, PUMP, "begin", PLANNED_ROW));
+            TorStep begin = run(server, action(MECHANIC, PUMP, "begin", PLANNED_ROW));
             assertCommand(begin, 200, "ACTION", PUMP, "operating", "maintenance", "SUCCESS", null);
             assertEquals("mechanic", begin.command().path("roles").get(0).asText());
             assertMetadata(begin.command(), 1, "ТО-1", "2026-02-12");
@@ -265,7 +265,7 @@ class TorBlackBoxTest {
             assertTrue(object(view(server, MECHANIC), PUMP).path("actions").isEmpty(),
                     "A mechanic has no actions while the pump is waiting for the reviewer");
 
-            Step accept = run(server, action(REVIEWER, PUMP, "accept", PLANNED_ROW));
+            TorStep accept = run(server, action(REVIEWER, PUMP, "accept", PLANNED_ROW));
             assertCommand(accept, 200, "ACTION", PUMP, "inspection", "operating", "SUCCESS", null);
             assertEquals("reviewer", accept.command().path("roles").get(0).asText());
             assertMetadata(accept.command(), 1, "ТО-1", "2026-02-12");
@@ -278,7 +278,7 @@ class TorBlackBoxTest {
             assertDecimal("42", object(after, PUMP).path("values").path("temperature"));
             assertDecimal("2.3", object(after, PUMP_BEARING).path("values").path("vibration"));
 
-            Step again = run(server, action(MECHANIC, PUMP, "begin", PLANNED_ROW));
+            TorStep again = run(server, action(MECHANIC, PUMP, "begin", PLANNED_ROW));
             assertCommand(again, 200, "ACTION", PUMP, "operating", "maintenance", "SUCCESS", null);
             assertEvent(again.deliveries().get(0), PUMP_MOTOR, "ready", "review", "SUCCESS", null,
                     "review_started", PUMP, again.command().path("id").asText());
@@ -308,7 +308,7 @@ class TorBlackBoxTest {
             assertDecimal("80", object(catalog, COMPRESSOR).path("parameters").path("temperature").path("max"));
 
             prepareForAcceptance(server, PUMP, PUMP_MOTOR, PUMP_BEARING, "61", "28", "2.3");
-            Step pump = run(server, action(REVIEWER, PUMP, "accept", null));
+            TorStep pump = run(server, action(REVIEWER, PUMP, "accept", null));
             assertCommand(pump, 409, "ACTION", PUMP, "inspection", "inspection", "REJECTED", "CONDITION_NOT_MET");
             assertTrue(pump.command().path("explanation").asText().contains("Температура"), pump.command().toString());
             assertTrue(pump.command().path("explanation").asText().contains("61"), pump.command().toString());
@@ -316,7 +316,7 @@ class TorBlackBoxTest {
             assertEquals("inspection", object(view(server, REVIEWER), PUMP).path("process").path("stateId").asText());
 
             prepareForAcceptance(server, COMPRESSOR, COMPRESSOR_MOTOR, COMPRESSOR_BEARING, "61", "17", "3.4");
-            Step compressor = run(server, action(REVIEWER, COMPRESSOR, "accept", null));
+            TorStep compressor = run(server, action(REVIEWER, COMPRESSOR, "accept", null));
             assertCommand(compressor, 200, "ACTION", COMPRESSOR, "inspection", "operating", "SUCCESS", null);
             assertEquals("operating", object(view(server, MECHANIC), COMPRESSOR).path("process").path("stateId").asText());
         }
@@ -339,7 +339,7 @@ class TorBlackBoxTest {
             start(server, MECHANIC, PUMP_MOTOR, "ready");
             start(server, MECHANIC, PUMP_BEARING, "ready");
 
-            Step fault = run(server, action(MECHANIC, PUMP_BEARING, "fault_bearing", BEARING_FAULT_ROW));
+            TorStep fault = run(server, action(MECHANIC, PUMP_BEARING, "fault_bearing", BEARING_FAULT_ROW));
             assertCommand(fault, 200, "ACTION", PUMP_BEARING, "ready", "fault", "SUCCESS", null);
             assertMetadata(fault.command(), 4, "Внеплановый ремонт", "2026-10-09");
             assertEquals(3, fault.deliveries().size());
@@ -358,16 +358,16 @@ class TorBlackBoxTest {
             run(server, measurement(MECHANIC, PUMP_MOTOR, "insulation", "24", 4));
             assertCommand(run(server, action(MECHANIC, PUMP_BEARING, "repair_bearing", BEARING_FAULT_ROW)),
                     200, "ACTION", PUMP_BEARING, "fault", "review", "SUCCESS", null);
-            Step rejectedTest = run(server, action(MECHANIC, PUMP_BEARING, "test_bearing", null));
+            TorStep rejectedTest = run(server, action(MECHANIC, PUMP_BEARING, "test_bearing", null));
             assertCommand(rejectedTest, 409, "ACTION", PUMP_BEARING, "review", "review", "REJECTED", "CONDITION_NOT_MET");
             assertTrue(rejectedTest.deliveries().isEmpty());
 
             assertCommand(run(server, action(MECHANIC, PUMP, "sign", null)),
                     200, "ACTION", PUMP, "maintenance", "inspection", "SUCCESS", null);
-            Step rejectedAccept = run(server, action(REVIEWER, PUMP, "accept", null));
+            TorStep rejectedAccept = run(server, action(REVIEWER, PUMP, "accept", null));
             assertCommand(rejectedAccept, 409, "ACTION", PUMP, "inspection", "inspection", "REJECTED", "CONDITION_NOT_MET");
 
-            Step rework = run(server, action(REVIEWER, PUMP, "rework", BEARING_FAULT_ROW));
+            TorStep rework = run(server, action(REVIEWER, PUMP, "rework", BEARING_FAULT_ROW));
             assertCommand(rework, 200, "ACTION", PUMP, "inspection", "maintenance", "SUCCESS", null);
             assertEquals("Перегрев корпуса до 64 °C и вибрация ПУ-01 6,4 мм/с",
                     rework.command().path("metadata").path("defect").asText());
@@ -385,7 +385,7 @@ class TorBlackBoxTest {
             assertCommand(run(server, action(MECHANIC, PUMP_BEARING, "test_bearing", null)),
                     200, "ACTION", PUMP_BEARING, "review", "ready", "SUCCESS", null);
             run(server, action(MECHANIC, PUMP, "sign", BEARING_FAULT_ROW));
-            Step accept = run(server, action(REVIEWER, PUMP, "accept", BEARING_FAULT_ROW));
+            TorStep accept = run(server, action(REVIEWER, PUMP, "accept", BEARING_FAULT_ROW));
             assertCommand(accept, 200, "ACTION", PUMP, "inspection", "operating", "SUCCESS", null);
             assertEquals("2026-10-11", accept.command().path("metadata").path("resolvedDate").asText());
             assertEquals("Замена подшипников ПУ-01 и центровка валов",
@@ -413,16 +413,16 @@ class TorBlackBoxTest {
             start(server, MECHANIC, COMPRESSOR, "operating");
             start(server, MECHANIC, COMPRESSOR_MOTOR, "ready");
             start(server, MECHANIC, COMPRESSOR_BEARING, "ready");
-            Step begin = run(server, action(MECHANIC, COMPRESSOR, "begin", MOTOR_FAULT_ROW));
+            TorStep begin = run(server, action(MECHANIC, COMPRESSOR, "begin", MOTOR_FAULT_ROW));
             assertCommand(begin, 200, "ACTION", COMPRESSOR, "operating", "maintenance", "SUCCESS", null);
 
-            Step foreignMeasurement = run(server, measurement(ELECTRICIAN, COMPRESSOR, "temperature", "64", 2));
+            TorStep foreignMeasurement = run(server, measurement(ELECTRICIAN, COMPRESSOR, "temperature", "64", 2));
             assertCommand(foreignMeasurement, 403, "UPDATE_PARAMETER", COMPRESSOR, "maintenance", "maintenance",
                     "REJECTED", "ACCESS_DENIED");
 
             assertMeasurement(run(server, measurement(ELECTRICIAN, COMPRESSOR_MOTOR, "insulation", "2.1", 2)),
                     "insulation", null, "2.1");
-            Step fault = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "fault_motor", MOTOR_FAULT_ROW));
+            TorStep fault = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "fault_motor", MOTOR_FAULT_ROW));
             assertCommand(fault, 200, "ACTION", COMPRESSOR_MOTOR, "review", "fault", "SUCCESS", null);
             assertEquals("electrician", fault.command().path("roles").get(0).asText());
             assertEquals(1, fault.deliveries().size());
@@ -431,7 +431,7 @@ class TorBlackBoxTest {
 
             assertCommand(run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "repair_motor", MOTOR_FAULT_ROW)),
                     200, "ACTION", COMPRESSOR_MOTOR, "fault", "review", "SUCCESS", null);
-            Step rejected = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "test_motor", null));
+            TorStep rejected = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "test_motor", null));
             assertCommand(rejected, 409, "ACTION", COMPRESSOR_MOTOR, "review", "review", "REJECTED", "CONDITION_NOT_MET");
 
             assertMeasurement(run(server, measurement(MECHANIC, COMPRESSOR, "temperature", "64", 2)),
@@ -439,12 +439,12 @@ class TorBlackBoxTest {
             run(server, measurement(MECHANIC, COMPRESSOR_BEARING, "vibration", "3.2", 2));
             assertMeasurement(run(server, measurement(ELECTRICIAN, COMPRESSOR_MOTOR, "insulation", "18.5", 2)),
                     "insulation", "2.1", "18.5");
-            Step tested = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "test_motor", null));
+            TorStep tested = run(server, action(ELECTRICIAN, COMPRESSOR_MOTOR, "test_motor", null));
             assertCommand(tested, 200, "ACTION", COMPRESSOR_MOTOR, "review", "ready", "SUCCESS", null);
             assertEquals("ilyin", tested.command().path("userId").asText());
             run(server, action(MECHANIC, COMPRESSOR_BEARING, "test_bearing", null));
             run(server, action(MECHANIC, COMPRESSOR, "sign", MOTOR_FAULT_ROW));
-            Step accept = run(server, action(REVIEWER, COMPRESSOR, "accept", MOTOR_FAULT_ROW));
+            TorStep accept = run(server, action(REVIEWER, COMPRESSOR, "accept", MOTOR_FAULT_ROW));
             assertCommand(accept, 200, "ACTION", COMPRESSOR, "inspection", "operating", "SUCCESS", null);
             assertEquals("2026-04-19", accept.command().path("metadata").path("actualDate").asText());
             assertEquals("Сушка и пропитка обмотки ЭД-55", accept.command().path("metadata").path("resolution").asText());
@@ -505,7 +505,7 @@ class TorBlackBoxTest {
                     403, "ACTION", PUMP, "operating", "operating", "REJECTED", "ACCESS_DENIED");
             assertEquals("operating", object(view(server, MECHANIC), PUMP).path("process").path("stateId").asText());
 
-            Step begin = run(server, action(MECHANIC, PUMP, "begin", null));
+            TorStep begin = run(server, action(MECHANIC, PUMP, "begin", null));
             assertCommand(begin, 200, "ACTION", PUMP, "operating", "maintenance", "SUCCESS", null);
             assertEquals(2, begin.deliveries().size());
             assertEvent(begin.deliveries().get(0), PUMP_MOTOR, null, null, "REJECTED", "PROCESS_NOT_STARTED",
@@ -517,7 +517,7 @@ class TorBlackBoxTest {
                     200, "ACTION", PUMP, "maintenance", "inspection", "SUCCESS", null);
             assertCommand(run(server, action(MECHANIC, PUMP, "accept", null)),
                     403, "ACTION", PUMP, "inspection", "inspection", "REJECTED", "ACCESS_DENIED");
-            Step reviewer = run(server, action(REVIEWER, PUMP, "accept", null));
+            TorStep reviewer = run(server, action(REVIEWER, PUMP, "accept", null));
             assertCommand(reviewer, 409, "ACTION", PUMP, "inspection", "inspection", "REJECTED", "CONDITION_NOT_MET");
             assertEquals("inspection", object(view(server, REVIEWER), PUMP).path("process").path("stateId").asText());
             assertTrue(object(view(server, null), PUMP_MOTOR).path("process").isNull());
@@ -526,18 +526,6 @@ class TorBlackBoxTest {
             assertJournalMatchesDownload(server);
             assertTrue(server.journal().stream().anyMatch(entry -> "REJECTED".equals(entry.path("outcome").asText())));
             assertUnusedPumpWasNotTouched(server);
-        }
-    }
-
-    private record Step(int status, JsonNode body) {
-        private JsonNode command() {
-            return body.path("command");
-        }
-
-        private List<JsonNode> deliveries() {
-            List<JsonNode> deliveries = new ArrayList<>();
-            body.path("deliveries").forEach(deliveries::add);
-            return deliveries;
         }
     }
 }

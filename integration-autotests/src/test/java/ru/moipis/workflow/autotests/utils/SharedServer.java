@@ -2,6 +2,7 @@ package ru.moipis.workflow.autotests.utils;
 
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import ru.moipis.workflow.autotests.utils.record.ShutdownHook;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,14 +40,6 @@ public final class SharedServer implements BeforeAllCallback {
             // один раз в самом конце всего прогона, а не после первого же тест-класса.
             context.getRoot().getStore(NAMESPACE).put("process", new ShutdownHook(started));
             instance = started;
-        }
-    }
-
-    private record ShutdownHook(
-            WorkflowServerProcess process) implements ExtensionContext.Store.CloseableResource, AutoCloseable {
-        @Override
-        public void close() {
-            process.close();
         }
     }
 }

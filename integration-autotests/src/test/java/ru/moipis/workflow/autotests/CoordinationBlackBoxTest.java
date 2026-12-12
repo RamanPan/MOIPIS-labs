@@ -6,8 +6,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ru.moipis.workflow.autotests.utils.CoordinationProcess;
-import ru.moipis.workflow.autotests.utils.CoordinationProcess.Step;
 import ru.moipis.workflow.autotests.utils.Fixtures;
+import ru.moipis.workflow.autotests.utils.record.CoordinationConsoleStep;
 
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -55,7 +55,7 @@ class CoordinationBlackBoxTest {
         }
     }
 
-    private static void assertConsoleContains(Step step, String fragment) {
+    private static void assertConsoleContains(CoordinationConsoleStep step, String fragment) {
         assertTrue(step.console().stream().anyMatch(line -> line.contains(fragment)),
                 "Console output of '" + step.input() + "' does not contain '" + fragment + "': " + step.console());
     }
@@ -78,17 +78,17 @@ class CoordinationBlackBoxTest {
             assertEntry(app.run("start manager " + ORDER).command(), "START", ORDER, null, "preparing", "SUCCESS", null);
             assertEntry(app.run("start reviewer " + COMPANY).command(), "START", COMPANY, null, "checking", "SUCCESS", null);
 
-            Step rejected = app.run("action manager " + ORDER + " submit");
+            CoordinationConsoleStep rejected = app.run("action manager " + ORDER + " submit");
             assertEntry(rejected.command(), "ACTION", ORDER, "preparing", "preparing", "REJECTED", "CONDITION_NOT_MET");
             assertTrue(rejected.deliveries().isEmpty(), "A rejected command must not produce events");
             assertConsoleContains(rejected, "REJECTED reason=CONDITION_NOT_MET");
 
-            Step approved = app.run("action reviewer " + COMPANY + " approve");
+            CoordinationConsoleStep approved = app.run("action reviewer " + COMPANY + " approve");
             assertEntry(approved.command(), "ACTION", COMPANY, "checking", "verified", "SUCCESS", null);
             assertTrue(approved.deliveries().isEmpty(), "approve has no event configured");
 
             // Изменение связанного процесса само заказ не двигает: переход делает повторная команда менеджера.
-            Step retried = app.run("action manager " + ORDER + " submit");
+            CoordinationConsoleStep retried = app.run("action manager " + ORDER + " submit");
             assertEntry(retried.command(), "ACTION", ORDER, "preparing", "ready", "SUCCESS", null);
         }
     }
@@ -108,7 +108,7 @@ class CoordinationBlackBoxTest {
         try (var app = CoordinationProcess.start()) {
             app.run("start manager " + ORDER);
 
-            Step rejected = app.run("action manager " + ORDER + " submit");
+            CoordinationConsoleStep rejected = app.run("action manager " + ORDER + " submit");
             assertEntry(rejected.command(), "ACTION", ORDER, "preparing", "preparing", "REJECTED", "CONDITION_NOT_MET");
 
             app.run("start reviewer " + COMPANY);
@@ -139,7 +139,7 @@ class CoordinationBlackBoxTest {
             assertEntry(app.run("action manager " + ORDER + " submit").command(),
                     "ACTION", ORDER, "preparing", "ready", "SUCCESS", null);
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             assertEntry(revise.command(), "ACTION", COMPANY, "verified", "checking", "SUCCESS", null);
             assertEquals(1, revise.deliveries().size(), "One recipient is linked through 'orders'");
             JsonNode event = revise.deliveries().getFirst();
@@ -183,11 +183,11 @@ class CoordinationBlackBoxTest {
             app.run("action reviewer " + COMPANY + " approve");
             app.run("action manager " + ORDER + " submit");
 
-            Step wrongRole = app.run("action manager " + COMPANY + " revise");
+            CoordinationConsoleStep wrongRole = app.run("action manager " + COMPANY + " revise");
             assertEntry(wrongRole.command(), "ACTION", COMPANY, "verified", "verified", "REJECTED", "ACCESS_DENIED");
             assertTrue(wrongRole.deliveries().isEmpty());
 
-            Step wrongAction = app.run("action reviewer " + COMPANY + " approve");
+            CoordinationConsoleStep wrongAction = app.run("action reviewer " + COMPANY + " approve");
             assertEntry(wrongAction.command(), "ACTION", COMPANY, "verified", "verified", "REJECTED", "INVALID_ACTION");
             assertTrue(wrongAction.deliveries().isEmpty());
 
@@ -216,7 +216,7 @@ class CoordinationBlackBoxTest {
             app.run("start reviewer " + COMPANY);
             app.run("action reviewer " + COMPANY + " approve");
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             JsonNode entry = revise.command();
             assertEquals("REJECTED", entry.path("outcome").asText());
             assertTrue(entry.path("reason").asText().startsWith("EMPTY_RECIPIENT_LINK"), entry.toString());
@@ -248,7 +248,7 @@ class CoordinationBlackBoxTest {
             app.run("start reviewer " + COMPANY);
             app.run("action reviewer " + COMPANY + " approve");
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             assertEntry(revise.command(), "ACTION", COMPANY, "verified", "checking", "SUCCESS", null);
             assertEquals(1, revise.deliveries().size());
             JsonNode delivery = revise.deliveries().getFirst();
@@ -281,7 +281,7 @@ class CoordinationBlackBoxTest {
             app.run("start reviewer " + COMPANY);
             app.run("action reviewer " + COMPANY + " approve");
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             assertEntry(revise.command(), "ACTION", COMPANY, "verified", "checking", "SUCCESS", null);
             assertEquals(1, revise.deliveries().size());
             assertEntry(revise.deliveries().getFirst(), "EVENT", ORDER,
@@ -308,7 +308,7 @@ class CoordinationBlackBoxTest {
             app.run("action manager " + ORDER + " submit");
             app.run("action manager " + ORDER + " confirm");
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             assertEntry(revise.command(), "ACTION", COMPANY, "verified", "checking", "SUCCESS", null);
             assertEquals(1, revise.deliveries().size());
             assertEntry(revise.deliveries().getFirst(), "EVENT", ORDER, "done", "done", "REJECTED", "FINAL_STATE");
@@ -336,7 +336,7 @@ class CoordinationBlackBoxTest {
             app.run("action reviewer " + COMPANY + " approve");
             app.run("action manager " + ORDER + " submit");
 
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
             assertEntry(revise.command(), "ACTION", COMPANY, "verified", "checking", "SUCCESS", null);
             List<JsonNode> deliveries = revise.deliveries();
             assertEquals(2, deliveries.size());
@@ -366,7 +366,7 @@ class CoordinationBlackBoxTest {
             app.run("start reviewer " + COMPANY);
             app.run("action reviewer " + COMPANY + " approve");
             app.run("action manager " + ORDER + " submit");
-            Step revise = app.run("action reviewer " + COMPANY + " revise");
+            CoordinationConsoleStep revise = app.run("action reviewer " + COMPANY + " revise");
 
             List<JsonNode> journal = app.journal();
             JsonNode command = journal.stream()

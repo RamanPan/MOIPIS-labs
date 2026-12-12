@@ -2,11 +2,11 @@ package ru.moipis.workflow.condition;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import ru.moipis.workflow.catalog.CatalogService;
-import ru.moipis.workflow.catalog.model.ParameterDefinition;
-import ru.moipis.workflow.condition.model.ConditionContext;
-import ru.moipis.workflow.condition.model.ConditionLiteral;
-import ru.moipis.workflow.condition.model.DnfCondition;
-import ru.moipis.workflow.condition.model.PredicateDefinition;
+import ru.moipis.workflow.catalog.model.record.ParameterDefinition;
+import ru.moipis.workflow.condition.model.record.ConditionContext;
+import ru.moipis.workflow.condition.model.record.ConditionLiteral;
+import ru.moipis.workflow.condition.model.record.DnfCondition;
+import ru.moipis.workflow.condition.model.record.PredicateDefinition;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

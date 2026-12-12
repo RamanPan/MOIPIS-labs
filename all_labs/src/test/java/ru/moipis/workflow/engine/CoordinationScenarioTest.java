@@ -8,6 +8,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
@@ -75,7 +78,7 @@ class CoordinationScenarioTest {
         var result = session.action("reviewer", "company-1", "revise");
         assertEquals(REJECTED, result.command().outcome());
         assertTrue(result.deliveries().isEmpty());
-        assertEquals(new CoordinationSession.ProcessSnapshot("verified", "approve"),
+        assertEquals(new ProcessSnapshot("verified", "approve"),
                 session.findProcess("company-1").orElseThrow());
     }
 
@@ -133,9 +136,9 @@ class CoordinationScenarioTest {
         session.action("manager", "order-1", "submit");
         var result = session.action("reviewer", "company-1", "revise");
         assertEquals(List.of("order-first", "order-1", "order-first"),
-                result.deliveries().stream().map(CoordinationJournal.Entry::recipientId).toList());
+                result.deliveries().stream().map(JournalEntry::recipientId).toList());
         assertEquals(List.of(ERROR, SUCCESS, SUCCESS),
-                result.deliveries().stream().map(CoordinationJournal.Entry::outcome).toList());
+                result.deliveries().stream().map(JournalEntry::outcome).toList());
         assertEquals(result.deliveries().get(1).id(), result.deliveries().get(2).parentId());
     }
 

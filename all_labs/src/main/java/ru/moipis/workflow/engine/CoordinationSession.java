@@ -4,17 +4,31 @@ import com.fasterxml.jackson.databind.JsonNode;
 import ru.moipis.workflow.catalog.CatalogService;
 import ru.moipis.workflow.catalog.model.UserDefinition;
 import ru.moipis.workflow.condition.DefaultConditionEvaluator;
-import ru.moipis.workflow.condition.model.ConditionContext;
-import ru.moipis.workflow.condition.model.DnfCondition;
-import ru.moipis.workflow.condition.model.PredicateDefinition;
-import ru.moipis.workflow.engine.CoordinationJournal.Entry;
+import ru.moipis.workflow.condition.model.record.ConditionContext;
+import ru.moipis.workflow.condition.model.record.DnfCondition;
+import ru.moipis.workflow.condition.model.record.PredicateDefinition;
 import ru.moipis.workflow.engine.CoordinationJournal.Kind;
 import ru.moipis.workflow.engine.CoordinationJournal.Outcome;
 import ru.moipis.workflow.engine.exception.WorkflowException;
-import ru.moipis.workflow.template.model.EventEmission;
-import ru.moipis.workflow.template.model.ProcessTemplate;
-import ru.moipis.workflow.template.model.StateDefinition;
-import ru.moipis.workflow.template.model.TransitionDefinition;
+import ru.moipis.workflow.engine.model.record.CoordinationCommand;
+import ru.moipis.workflow.engine.model.record.CoordinationObjectView;
+import ru.moipis.workflow.engine.model.record.CoordinationResult;
+import ru.moipis.workflow.engine.model.record.CoordinationSnapshot;
+import ru.moipis.workflow.engine.model.record.CoordinationView;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.model.record.ParameterChange;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.record.ConditionInputs;
+import ru.moipis.workflow.engine.record.ConditionResult;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.engine.record.CoordinationStep;
+import ru.moipis.workflow.engine.record.ProcessEventMessage;
+import ru.moipis.workflow.engine.record.ProcessTransition;
+import ru.moipis.workflow.engine.record.StepPlan;
+import ru.moipis.workflow.template.model.record.EventEmission;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
+import ru.moipis.workflow.template.model.record.StateDefinition;
+import ru.moipis.workflow.template.model.record.TransitionDefinition;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -36,38 +50,8 @@ import static ru.moipis.workflow.engine.CoordinationJournal.Outcome.*;
 
 /**
  * Исполняет шаблоны задач 3-1-1 и 3-1-2 и хранит снимки процессов в памяти.
- * Синхронизированные точки входа последовательно обрабатывают команды одного сеанса.
  */
 public final class CoordinationSession {
-    /** Текущий этап объекта и последнее успешное пользовательское действие, если оно было. */
-    public record ProcessSnapshot(String stateId, String lastActionId) {}
-    /** Запись исходной команды и записи всех попыток доставки порождённых событий. */
-    public record Result(Entry command, List<Entry> deliveries) {}
-    public record Snapshot(Map<String, ProcessSnapshot> processes, List<Entry> journal) {}
-    public record Command(String type, String userId, String objectId, String actionId,
-                          String parameterId, JsonNode value, JsonNode metadata) {}
-
-    public record ObjectView(String id, String classId, ProcessSnapshot process, StateDefinition state,
-                             Map<String, List<String>> composition,
-                             Map<String, JsonNode> values,
-                             Map<String, ru.moipis.workflow.catalog.model.ParameterDefinition> parameters,
-                             boolean canStart, List<ru.moipis.workflow.template.model.ActionDefinition> actions,
-                             List<String> editableParameters) {}
-    public record View(List<ObjectView> objects, List<Entry> journal) {}
-
-    private record ProcessMessage(String id, String parentId, String event, String source, String recipient) {}
-    private record Step(String id, Kind kind, String objectId, String userId, String action,
-                        ProcessMessage message, JsonNode command, Command submitted) {
-        Step(String id, Kind kind, String objectId, String userId, String action,
-             ProcessMessage message, JsonNode command) {
-            this(id, kind, objectId, userId, action, message, command, null);
-        }
-    }
-    private record Transition(String target, List<EventEmission> emit) {}
-    private record StepPlan(ProcessSnapshot after, List<ProcessMessage> outgoing,
-                            CoordinationJournal.ParameterChange change) {}
-    private record ConditionResult(boolean matches, List<String> failedPredicates) {}
-    private record ConditionInputs(Map<String, PredicateDefinition> predicates, ConditionContext context) {}
 
     @FunctionalInterface
     private interface Aggregation {
@@ -81,7 +65,7 @@ public final class CoordinationSession {
     private final Map<String, UserDefinition> users;
     private final Map<String, ProcessTemplate> templates;
     private final Map<String, ProcessSnapshot> processes = new HashMap<>();
-    private final Queue<ProcessMessage> queue = new ArrayDeque<>();
+    private final Queue<ProcessEventMessage> queue = new ArrayDeque<>();
     private final DefaultConditionEvaluator evaluator;
     private final CoordinationJournal journal;
     private final CatalogService classes;
@@ -104,7 +88,7 @@ public final class CoordinationSession {
         objects.forEach((id, object) -> values.put(id, ParameterValues.copy(object.values())));
     }
 
-    public synchronized View view(String userId) throws IOException {
+    public synchronized CoordinationView view(String userId) throws IOException {
         var user = userId == null ? null : users.get(userId);
         var views = objects.values().stream().sorted(java.util.Comparator.comparing(ConfiguredObject::id)).map(object -> {
             var template = templates.get(object.classId());
@@ -113,7 +97,7 @@ public final class CoordinationSession {
             var parameters = classes.getEffectiveParameters(object.classId());
             boolean canStart = user != null && process == null && template != null
                     && WorkflowAccessPolicy.hasRole(user, template.createRoles());
-            var actions = new ArrayList<ru.moipis.workflow.template.model.ActionDefinition>();
+            var actions = new ArrayList<ru.moipis.workflow.template.model.record.ActionDefinition>();
             var editable = new ArrayList<String>();
             if (user != null && state != null && WorkflowAccessPolicy.canAct(user, state)) {
                 var ids = outgoingActions(template, state).filter(t -> allows(t, user))
@@ -121,13 +105,13 @@ public final class CoordinationSession {
                 template.actions().stream().filter(a -> ids.contains(a.id())).forEach(actions::add);
                 parameters.keySet().stream().filter(state.editParameters()::allows).sorted().forEach(editable::add);
             }
-            return new ObjectView(object.id(), object.classId(), process, state, composition.links(object),
+            return new CoordinationObjectView(object.id(), object.classId(), process, state, composition.links(object),
                     ParameterValues.copy(values.get(object.id())), parameters, canStart, List.copyOf(actions), List.copyOf(editable));
         }).toList();
-        return new View(views, journal.entries());
+        return new CoordinationView(views, journal.entries());
     }
 
-    public synchronized Result submit(Command command) throws IOException {
+    public synchronized CoordinationResult submit(CoordinationCommand command) throws IOException {
         ensureRunning();
         Kind kind = switch (command.type() == null ? "" : command.type()) {
             case "start" -> START;
@@ -135,13 +119,13 @@ public final class CoordinationSession {
             case "update_parameter" -> UPDATE_PARAMETER;
             default -> null;
         };
-        var step = new Step(id(), kind, command.objectId(), command.userId(), command.actionId(), null, null, command);
+        var step = new CoordinationStep(id(), kind, command.objectId(), command.userId(), command.actionId(), null, null, command);
         if (kind == null || missing(command.userId()) || missing(command.objectId())
                 || kind == ACTION && missing(command.actionId())
                 || kind == UPDATE_PARAMETER && (missing(command.parameterId()) || command.value() == null)
                 || command.metadata() != null && !command.metadata().isObject()) {
             var before = processes.get(command.objectId());
-            return new Result(record(step, before, before, ERROR, "INVALID_COMMAND"), List.of());
+            return new CoordinationResult(record(step, before, before, ERROR, "INVALID_COMMAND"), List.of());
         }
         return execute(step);
     }
@@ -158,8 +142,8 @@ public final class CoordinationSession {
         return Map.copyOf(processes);
     }
 
-    public synchronized Snapshot snapshot() throws IOException {
-        return new Snapshot(processSnapshots(), journal.entries());
+    public synchronized CoordinationSnapshot snapshot() throws IOException {
+        return new CoordinationSnapshot(processSnapshots(), journal.entries());
     }
 
     public synchronized String journalText() throws IOException {
@@ -167,21 +151,21 @@ public final class CoordinationSession {
     }
 
     /** Запускает процесс для готового объекта от имени указанного пользователя. */
-    public synchronized Result start(String userId, String objectId) throws IOException {
-        return execute(new Step(id(), START, objectId, userId, null, null, null));
+    public synchronized CoordinationResult start(String userId, String objectId) throws IOException {
+        return execute(new CoordinationStep(id(), START, objectId, userId, null, null, null));
     }
 
     /** Применяет действие пользователя к текущему состоянию процесса объекта. */
-    public synchronized Result action(String userId, String objectId, String actionId) throws IOException {
-        return execute(new Step(id(), ACTION, objectId, userId, actionId, null, null));
+    public synchronized CoordinationResult action(String userId, String objectId, String actionId) throws IOException {
+        return execute(new CoordinationStep(id(), ACTION, objectId, userId, actionId, null, null));
     }
 
     /**
      * Принимает разобранную команду 3-1-1 вместе с исходным JSON для журнала.
      * Если обязательных полей не хватает, пишет {@code INVALID_COMMAND}.
      */
-    synchronized Entry submit(Kind kind, String userId, String objectId, String actionId, JsonNode command) throws IOException {
-        var step = new Step(id(), kind, objectId, userId, actionId, null, command);
+    synchronized JournalEntry submit(Kind kind, String userId, String objectId, String actionId, JsonNode command) throws IOException {
+        var step = new CoordinationStep(id(), kind, objectId, userId, actionId, null, command);
         if (kind == null || userId == null || objectId == null || kind == ACTION && actionId == null) {
             var before = processes.get(objectId);
             return record(step, before, before, ERROR, "INVALID_COMMAND");
@@ -193,18 +177,18 @@ public final class CoordinationSession {
      * Выполняет команду, затем обрабатывает очередь событий в порядке добавления.
      * Каждая доставка возвращает отдельную запись, включая отказы получателя.
      */
-    private Result execute(Step step) throws IOException {
+    private CoordinationResult execute(CoordinationStep step) throws IOException {
         ensureRunning();
-        Entry command = process(step);
-        return new Result(command, deliverQueuedMessages(detailedAudit || step.submitted() != null));
+        JournalEntry command = process(step);
+        return new CoordinationResult(command, deliverQueuedMessages(detailedAudit || step.submitted() != null));
     }
 
-    private List<Entry> deliverQueuedMessages(boolean stopOnAuditFailure) throws IOException {
-        var deliveries = new ArrayList<Entry>();
-        ProcessMessage message;
+    private List<JournalEntry> deliverQueuedMessages(boolean stopOnAuditFailure) throws IOException {
+        var deliveries = new ArrayList<JournalEntry>();
+        ProcessEventMessage message;
         while ((message = queue.poll()) != null) {
             try {
-                deliveries.add(process(new Step(message.id(), EVENT, message.recipient(), null, null, message, null)));
+                deliveries.add(process(new CoordinationStep(message.id(), EVENT, message.recipient(), null, null, message, null)));
             } catch (IOException failure) {
                 if (stopOnAuditFailure) {
                     stopped = failure;
@@ -229,7 +213,7 @@ public final class CoordinationSession {
      * Проверяет и фиксирует один шаг: запуск, пользовательское действие или доставку.
      * При отказе записывает прежний снимок как состояние до и после шага.
      */
-    private Entry process(Step step) throws IOException {
+    private JournalEntry process(CoordinationStep step) throws IOException {
         ProcessSnapshot before = processes.get(step.objectId());
         StepPlan plan;
         try {
@@ -242,7 +226,7 @@ public final class CoordinationSession {
             return record(step, before, before, ERROR, "TEMPLATE_ERROR: " + failure.getMessage());
         }
 
-        Entry entry = record(step, before, plan.after(), SUCCESS, null, null, plan.change());
+        JournalEntry entry = record(step, before, plan.after(), SUCCESS, null, null, plan.change());
         if (plan.change() == null) {
             processes.put(step.objectId(), plan.after());
         } else {
@@ -252,7 +236,7 @@ public final class CoordinationSession {
         return entry;
     }
 
-    private StepPlan planStep(Step step, ProcessSnapshot before) {
+    private StepPlan planStep(CoordinationStep step, ProcessSnapshot before) {
         var object = step.objectId() == null ? null : objects.get(step.objectId());
         require(object != null, "UNKNOWN_OBJECT");
         if (step.submitted() != null) user(step.userId());
@@ -273,14 +257,14 @@ public final class CoordinationSession {
         if (step.kind() == UPDATE_PARAMETER) {
             return new StepPlan(before, List.of(), planParameterChange(step, object, state));
         }
-        Transition transition = step.kind() == ACTION
+        ProcessTransition transition = step.kind() == ACTION
                 ? selectAction(step, object, template, state) : selectEvent(step, object, template, state);
         var after = new ProcessSnapshot(transition.target(),
                 step.kind() == ACTION ? step.action() : before.lastActionId());
         return new StepPlan(after, outgoing(step, object, transition.emit()), null);
     }
 
-    private CoordinationJournal.ParameterChange planParameterChange(Step step, ConfiguredObject object,
+    private ParameterChange planParameterChange(CoordinationStep step, ConfiguredObject object,
                                                                     StateDefinition state) {
         WorkflowAccessPolicy.requireStateAccess(user(step.userId()), state);
         var parameters = classes.getEffectiveParameters(object.classId());
@@ -290,7 +274,7 @@ public final class CoordinationSession {
         ParameterValues.validate(parameterId, value, parameters);
         require(state.editParameters().allows(parameterId), "PARAMETER_NOT_EDITABLE");
         var current = values.get(object.id());
-        return new CoordinationJournal.ParameterChange(parameterId, current.get(parameterId), value);
+        return new ParameterChange(parameterId, current.get(parameterId), value);
     }
 
     private static Stream<TransitionDefinition> outgoingActions(ProcessTemplate template, StateDefinition state) {
@@ -305,7 +289,7 @@ public final class CoordinationSession {
      * Проверяет роль и отбирает переходы по текущему состоянию и действию.
      * Из кандидатов должен остаться один переход с истинным условием.
      */
-    private Transition selectAction(Step step, ConfiguredObject object, ProcessTemplate template,
+    private ProcessTransition selectAction(CoordinationStep step, ConfiguredObject object, ProcessTemplate template,
                                     StateDefinition state) {
         var user = user(step.userId());
         WorkflowAccessPolicy.requireStateAccess(user, state);
@@ -329,23 +313,23 @@ public final class CoordinationSession {
             throw new StepFailure(REJECTED, "CONDITION_NOT_MET", explanation);
         }
         var transition = exactlyOne(matching, "CONDITION_NOT_MET", REJECTED);
-        return new Transition(transition.to(), transition.emit());
+        return new ProcessTransition(transition.to(), transition.emit());
     }
 
     /**
      * Ищет переход получателя по состоянию, имени события, связи с отправителем и условию.
      * Источник уже прошёл проверку пользовательской команды при отправке события.
      */
-    private Transition selectEvent(Step step, ConfiguredObject object, ProcessTemplate template,
+    private ProcessTransition selectEvent(CoordinationStep step, ConfiguredObject object, ProcessTemplate template,
                                    StateDefinition state) {
-        ProcessMessage event = step.message();
+        ProcessEventMessage event = step.message();
         var inputs = conditionInputs(object, template);
         var transition = exactlyOne(template.eventTransitions().stream()
                 .filter(t -> t.from().equals(state.id()) && t.event().equals(event.event()))
                 .filter(t -> composition.targets(object, t.sourceLink()).contains(event.source()))
                 .filter(t -> evaluate(t.condition(), object, inputs).matches())
                 .toList(), "NO_APPLICABLE_EVENT_TRANSITION", REJECTED);
-        return new Transition(transition.to(), transition.emit());
+        return new ProcessTransition(transition.to(), transition.emit());
     }
 
     private ConditionInputs conditionInputs(ConfiguredObject object, ProcessTemplate template) {
@@ -416,13 +400,13 @@ public final class CoordinationSession {
      * Готовит сообщение для каждого получателя из именованной связи.
      * Пустая связь отклоняет исходный шаг до записи успеха и изменения состояния.
      */
-    private List<ProcessMessage> outgoing(Step step, ConfiguredObject object, List<EventEmission> emissions) {
-        List<ProcessMessage> messages = new ArrayList<>();
+    private List<ProcessEventMessage> outgoing(CoordinationStep step, ConfiguredObject object, List<EventEmission> emissions) {
+        List<ProcessEventMessage> messages = new ArrayList<>();
         for (EventEmission emission : emissions) {
             List<String> targets = composition.targets(object, emission.recipientLink());
             require(!targets.isEmpty(), "EMPTY_RECIPIENT_LINK: " + emission.recipientLink());
             for (String target : targets) {
-                messages.add(new ProcessMessage(id(), step.id(), emission.event(), object.id(), target));
+                messages.add(new ProcessEventMessage(id(), step.id(), emission.event(), object.id(), target));
             }
         }
         return messages;
@@ -434,17 +418,17 @@ public final class CoordinationSession {
         return user;
     }
 
-    private Entry record(Step step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason)
+    private JournalEntry record(CoordinationStep step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason)
             throws IOException {
         return record(step, before, after, outcome, reason, null, null);
     }
 
     /** Создаёт запись журнала. Для доставки указывает ID породившей операции в {@code parentId}. */
-    private Entry record(Step step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason,
-                         String explanation, CoordinationJournal.ParameterChange change) throws IOException {
+    private JournalEntry record(CoordinationStep step, ProcessSnapshot before, ProcessSnapshot after, Outcome outcome, String reason,
+                         String explanation, ParameterChange change) throws IOException {
         var message = step.message();
         var author = step.userId() == null ? null : users.get(step.userId());
-        var entry = new Entry(step.id(), Instant.now().toString(), step.kind(), step.objectId(), step.userId(),
+        var entry = new JournalEntry(step.id(), Instant.now().toString(), step.kind(), step.objectId(), step.userId(),
                 step.action(), message == null ? null : message.event(), message == null ? null : message.source(),
                 message == null ? null : message.recipient(), message == null ? null : message.parentId(),
                 before == null ? null : before.stateId(), after == null ? null : after.stateId(), outcome, reason,

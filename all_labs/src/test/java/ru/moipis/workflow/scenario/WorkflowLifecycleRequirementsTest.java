@@ -8,7 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import ru.moipis.workflow.engine.model.BusinessObject;
+import ru.moipis.workflow.engine.model.record.BusinessObject;
 
 import java.nio.file.Path;
 

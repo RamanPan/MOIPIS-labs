@@ -5,7 +5,7 @@ import io.javalin.http.HttpResponseException;
 import ru.moipis.workflow.engine.exception.WorkflowException;
 import ru.moipis.workflow.statemachine.exception.AmbiguousTransitionException;
 import ru.moipis.workflow.template.exception.NoTemplateForClassException;
-import ru.moipis.workflow.web.dto.ApiError;
+import ru.moipis.workflow.web.dto.record.ApiError;
 
 import java.util.Map;
 import java.util.concurrent.CompletionException;

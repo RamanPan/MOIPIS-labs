@@ -8,10 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ru.moipis.workflow.catalog.CatalogService;
 import ru.moipis.workflow.condition.DefaultConditionEvaluator;
-import ru.moipis.workflow.condition.model.ConditionContext;
-import ru.moipis.workflow.condition.model.ConditionLiteral;
-import ru.moipis.workflow.condition.model.DnfCondition;
-import ru.moipis.workflow.condition.model.PredicateDefinition;
+import ru.moipis.workflow.condition.model.record.ConditionContext;
+import ru.moipis.workflow.condition.model.record.ConditionLiteral;
+import ru.moipis.workflow.condition.model.record.DnfCondition;
+import ru.moipis.workflow.condition.model.record.PredicateDefinition;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.nio.file.Path;
 import java.util.List;

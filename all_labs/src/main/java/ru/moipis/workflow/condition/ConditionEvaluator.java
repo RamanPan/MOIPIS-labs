@@ -1,8 +1,8 @@
 package ru.moipis.workflow.condition;
 
-import ru.moipis.workflow.condition.model.ConditionContext;
-import ru.moipis.workflow.condition.model.DnfCondition;
-import ru.moipis.workflow.condition.model.PredicateDefinition;
+import ru.moipis.workflow.condition.model.record.ConditionContext;
+import ru.moipis.workflow.condition.model.record.DnfCondition;
+import ru.moipis.workflow.condition.model.record.PredicateDefinition;
 
 import java.util.Map;
 

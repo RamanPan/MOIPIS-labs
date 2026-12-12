@@ -2,7 +2,7 @@ package ru.moipis.workflow.web;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.moipis.workflow.engine.CoordinationScenario;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.net.URI;
 import java.net.http.HttpClient;

@@ -8,9 +8,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import ru.moipis.workflow.catalog.model.ObjectClassDefinition;
-import ru.moipis.workflow.catalog.model.ParameterDefinition;
-import ru.moipis.workflow.repository.model.StoreData;
+import ru.moipis.workflow.catalog.model.record.ObjectClassDefinition;
+import ru.moipis.workflow.catalog.model.record.ParameterDefinition;
+import ru.moipis.workflow.repository.model.record.StoreData;
 
 import java.io.IOException;
 import java.math.BigDecimal;

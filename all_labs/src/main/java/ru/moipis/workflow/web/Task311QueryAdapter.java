@@ -4,21 +4,24 @@ import io.javalin.http.BadRequestResponse;
 import io.javalin.http.NotFoundResponse;
 import ru.moipis.workflow.catalog.CatalogService;
 import ru.moipis.workflow.catalog.model.UserDefinition;
-import ru.moipis.workflow.engine.ConfiguredObject;
 import ru.moipis.workflow.engine.CoordinationJournal;
-import ru.moipis.workflow.engine.CoordinationSession;
 import ru.moipis.workflow.engine.Task311Commands;
 import ru.moipis.workflow.engine.WorkflowAccessPolicy;
-import ru.moipis.workflow.template.model.ProcessTemplate;
-import ru.moipis.workflow.template.model.StateDefinition;
-import ru.moipis.workflow.template.model.TransitionDefinition;
-import ru.moipis.workflow.web.dto.ObjectDetailsDto;
-import ru.moipis.workflow.web.dto.ObjectSummaryDto;
-import ru.moipis.workflow.web.dto.ProcessGraphDto;
-import ru.moipis.workflow.web.dto.Task311AccessDto;
-import ru.moipis.workflow.web.dto.CatalogDtos.ActionDto;
-import ru.moipis.workflow.web.dto.CatalogDtos.ParameterDto;
-import ru.moipis.workflow.web.dto.CatalogDtos.UserDto;
+import ru.moipis.workflow.engine.model.record.ProcessSnapshot;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
+import ru.moipis.workflow.template.model.record.StateDefinition;
+import ru.moipis.workflow.template.model.record.TransitionDefinition;
+import ru.moipis.workflow.web.dto.record.ActionDto;
+import ru.moipis.workflow.web.dto.record.ObjectDetailsDto;
+import ru.moipis.workflow.web.dto.record.ObjectSummaryDto;
+import ru.moipis.workflow.web.dto.record.ParameterDto;
+import ru.moipis.workflow.web.dto.record.ProcessGraphDto;
+import ru.moipis.workflow.web.dto.record.StateActionDto;
+import ru.moipis.workflow.web.dto.record.StateDto;
+import ru.moipis.workflow.web.dto.record.Task311AccessDto;
+import ru.moipis.workflow.web.dto.record.TransitionDto;
+import ru.moipis.workflow.web.dto.record.UserDto;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -27,8 +30,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 
-import static ru.moipis.workflow.web.WorkflowQueryAdapter.actionTitle;
-import static ru.moipis.workflow.web.WorkflowQueryAdapter.text;
+import static ru.moipis.workflow.web.WorkflowDtoMapper.actionTitle;
+import static ru.moipis.workflow.web.WorkflowDtoMapper.text;
 
 final class Task311QueryAdapter {
     private final Task311Commands commands;
@@ -40,7 +43,7 @@ final class Task311QueryAdapter {
     }
 
     List<UserDto> users() {
-        return WorkflowQueryAdapter.userDtos(commands.catalog());
+        return WorkflowDtoMapper.userDtos(commands.catalog());
     }
 
     List<ObjectSummaryDto> objects() throws IOException {
@@ -83,9 +86,9 @@ final class Task311QueryAdapter {
         var template = template(object);
         if (template == null) return null;
         return new ProcessGraphDto(template.id(), template.title(), currentStateId(objectId),
-                template.states().stream().map(state -> new ProcessGraphDto.StateDto(state.id(), state.title(),
+                template.states().stream().map(state -> new StateDto(state.id(), state.title(),
                         state.initial(), state.terminal(), false)).toList(),
-                template.transitions().stream().map(transition -> new ProcessGraphDto.TransitionDto(
+                template.transitions().stream().map(transition -> new TransitionDto(
                         transition.from(), transition.action(), transition.to(),
                         actionTitle(template, transition.action()))).toList());
     }
@@ -100,15 +103,15 @@ final class Task311QueryAdapter {
         var template = template(object);
         var state = currentState(object);
         var startBlockedReason = startBlockedReason(user, template, state);
-        List<Task311AccessDto.StateActionDto> actions = List.of();
+        List<StateActionDto> actions = List.of();
         if (state != null && !state.terminal()) {
             boolean allowed = WorkflowAccessPolicy.hasRole(user, state.roles());
             actions = template.transitions().stream().filter(transition -> transition.from().equals(state.id()))
                     .map(TransitionDefinition::action).distinct()
-                    .map(id -> new Task311AccessDto.StateActionDto(id, actionTitle(template, id), allowed)).toList();
+                    .map(id -> new StateActionDto(id, actionTitle(template, id), allowed)).toList();
         }
         return new Task311AccessDto(state == null ? null : state.id(), startBlockedReason == null, startBlockedReason,
-                actions.stream().filter(Task311AccessDto.StateActionDto::allowedByRole)
+                actions.stream().filter(StateActionDto::allowedByRole)
                         .map(action -> new ActionDto(action.id(), action.title())).toList(),
                 actions, false, Set.of());
     }
@@ -136,7 +139,7 @@ final class Task311QueryAdapter {
     }
 
     private String currentStateId(String objectId) {
-        return commands.findProcess(objectId).map(CoordinationSession.ProcessSnapshot::stateId).orElse(null);
+        return commands.findProcess(objectId).map(ProcessSnapshot::stateId).orElse(null);
     }
 
     private StateDefinition currentState(ConfiguredObject object) {

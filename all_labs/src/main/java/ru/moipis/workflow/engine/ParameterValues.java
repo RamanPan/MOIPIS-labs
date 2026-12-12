@@ -1,18 +1,18 @@
 package ru.moipis.workflow.engine;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import ru.moipis.workflow.catalog.model.ParameterDefinition;
+import ru.moipis.workflow.catalog.model.record.ParameterDefinition;
 import ru.moipis.workflow.engine.exception.WorkflowError;
 import ru.moipis.workflow.engine.exception.WorkflowException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class ParameterValues {
+public final class ParameterValues {
     private ParameterValues() {
     }
 
-    static Map<String, JsonNode> copy(Map<String, JsonNode> values) {
+    public static Map<String, JsonNode> copy(Map<String, JsonNode> values) {
         if (values == null) {
             throw new WorkflowException(WorkflowError.INVALID_PARAMETER_TYPE, "Parameters must not be null");
         }
@@ -25,7 +25,7 @@ final class ParameterValues {
      * Проверяет наличие определения и соответствие значения типу параметра.
      * Диапазон значений проверяется отдельно при вычислении предиката {@code in_range}.
      */
-    static void validate(String id, JsonNode value, Map<String, ParameterDefinition> definitions) {
+    public static void validate(String id, JsonNode value, Map<String, ParameterDefinition> definitions) {
         ParameterDefinition definition = definitions.get(id);
         if (definition == null) {
             throw new WorkflowException(WorkflowError.UNKNOWN_PARAMETER, "Unknown parameter: " + id);

@@ -1,9 +1,9 @@
 package ru.moipis.workflow.catalog;
 
-import ru.moipis.workflow.catalog.model.ObjectClassDefinition;
-import ru.moipis.workflow.catalog.model.RoleDefinition;
 import ru.moipis.workflow.catalog.model.UserDefinition;
-import ru.moipis.workflow.template.model.ProcessTemplate;
+import ru.moipis.workflow.catalog.model.record.ObjectClassDefinition;
+import ru.moipis.workflow.catalog.model.record.RoleDefinition;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
 
 import java.util.Optional;
 

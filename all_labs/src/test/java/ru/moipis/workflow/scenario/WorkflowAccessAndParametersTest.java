@@ -11,9 +11,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import ru.moipis.workflow.engine.model.BusinessObject;
-import ru.moipis.workflow.repository.model.StoreData;
-import ru.moipis.workflow.template.model.ProcessTemplate;
+import ru.moipis.workflow.engine.model.record.BusinessObject;
+import ru.moipis.workflow.repository.model.record.StoreData;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;

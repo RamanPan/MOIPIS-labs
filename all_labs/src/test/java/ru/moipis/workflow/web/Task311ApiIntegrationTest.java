@@ -4,13 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.moipis.workflow.engine.ConfiguredObject;
-import ru.moipis.workflow.engine.CoordinationScenario;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
+import ru.moipis.workflow.web.record.Task311TestClient;
 
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,7 +29,7 @@ class Task311ApiIntegrationTest {
     void exposesReadyOrdersAndAuditsBothSuccessfulAndRejectedCommands() throws Exception {
         Path journal = temporary.resolve("run/journal.jsonl");
         try (var app = start(journal); var client = HttpClient.newHttpClient()) {
-            var api = new Api(client, app.port());
+            var api = new Task311TestClient(client, app.port());
             assertEquals("task-3-1-1", api.read("/meta").path("mode").asText());
             JsonNode orders = api.read("/objects");
             assertEquals(2, orders.size());
@@ -82,7 +80,7 @@ class Task311ApiIntegrationTest {
     void restartingReloadsObjectsWithoutReadingPreviousJournal() throws Exception {
         Path firstJournal = temporary.resolve("first/journal.jsonl");
         try (var app = start(firstJournal); var client = HttpClient.newHttpClient()) {
-            new Api(client, app.port()).command("start", VALID, MANAGER, null, 200);
+            new Task311TestClient(client, app.port()).command("start", VALID, MANAGER, null, 200);
         }
         String earlier = Files.readString(firstJournal);
         var scenario = CoordinationScenario.task311();
@@ -91,7 +89,7 @@ class Task311ApiIntegrationTest {
         var scenarioWithUnboundOrder = new CoordinationScenario(scenario.catalog(), objects);
         try (var app = Task311WebApplication.start(scenarioWithUnboundOrder,
                 temporary.resolve("second/journal.jsonl"), 0); var client = HttpClient.newHttpClient()) {
-            var api = new Api(client, app.port());
+            var api = new Task311TestClient(client, app.port());
             assertTrue(api.read("/objects/" + VALID).path("stateId").isNull());
             assertTrue(api.read("/objects/unbound").path("templateId").isNull());
             assertTrue(api.read("/objects/unbound/process").isNull());
@@ -117,39 +115,5 @@ class Task311ApiIntegrationTest {
         assertEquals(response.path("details").path("entryId"), entry.path("id"));
         assertEquals("REJECTED", entry.path("outcome").asText());
         assertEquals(entry.path("before"), entry.path("after"));
-    }
-
-    private record Api(HttpClient client, int port) {
-        HttpResponse<String> get(String path) throws Exception {
-            return client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofString());
-        }
-
-        JsonNode read(String path) throws Exception {
-            var response = get(path);
-            assertEquals(200, response.statusCode(), response.body());
-            return JSON.readTree(response.body());
-        }
-
-        JsonNode access(String id, String user) throws Exception {
-            return read("/objects/" + id + "/access?userId=" + user);
-        }
-
-        JsonNode command(String type, String object, String user, String action, int expected) throws Exception {
-            var command = JSON.createObjectNode().put("type", type).put("objectId", object).put("userId", user);
-            if (action != null) command.put("actionId", action);
-            return send(command.toString(), expected);
-        }
-
-        JsonNode send(String body, int expected) throws Exception {
-            var request = request("/commands").header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(expected, response.statusCode(), response.body());
-            return JSON.readTree(response.body());
-        }
-
-        private HttpRequest.Builder request(String path) {
-            return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api" + path));
-        }
     }
 }

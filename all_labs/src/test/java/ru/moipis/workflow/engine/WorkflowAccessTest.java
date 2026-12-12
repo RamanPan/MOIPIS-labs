@@ -3,11 +3,13 @@ package ru.moipis.workflow.engine;
 import com.fasterxml.jackson.databind.node.IntNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import ru.moipis.workflow.repository.file.FileRepository;
-import ru.moipis.workflow.repository.model.StoreData;
-import ru.moipis.workflow.template.model.ParameterEditPolicy;
-import ru.moipis.workflow.template.model.ProcessTemplate;
-import ru.moipis.workflow.template.model.StateDefinition;
+import ru.moipis.workflow.old.engine.DefaultWorkflowEngine;
+import ru.moipis.workflow.old.engine.WorkflowEngine;
+import ru.moipis.workflow.old.repository.file.FileRepository;
+import ru.moipis.workflow.repository.model.record.StoreData;
+import ru.moipis.workflow.template.model.record.ParameterEditPolicy;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
+import ru.moipis.workflow.template.model.record.StateDefinition;
 
 import java.nio.file.Path;
 import java.time.Clock;

@@ -1,7 +1,7 @@
 package ru.moipis.workflow.catalog;
 
-import ru.moipis.workflow.catalog.model.ObjectClassDefinition;
-import ru.moipis.workflow.catalog.model.ParameterDefinition;
+import ru.moipis.workflow.catalog.model.record.ObjectClassDefinition;
+import ru.moipis.workflow.catalog.model.record.ParameterDefinition;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

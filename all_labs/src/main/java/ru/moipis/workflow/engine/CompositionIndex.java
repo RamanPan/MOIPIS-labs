@@ -1,6 +1,9 @@
 package ru.moipis.workflow.engine;
 
 import ru.moipis.workflow.catalog.CatalogService;
+import ru.moipis.workflow.engine.model.record.CompositionDefinition;
+import ru.moipis.workflow.engine.model.record.CompositionSlot;
+import ru.moipis.workflow.engine.record.ConfiguredObject;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,15 +12,13 @@ import java.util.Map;
 import java.util.Set;
 
 public final class CompositionIndex {
-    public record Slot(String name, String ownerClass, String nodeClass, int count) {}
-    public record Definition(List<Slot> slots, Map<String, Map<String, List<String>>> owners) {}
 
     private final Map<String, Map<String, List<String>>> links = new HashMap<>();
 
-    CompositionIndex(Definition definition, Map<String, ConfiguredObject> objects, CatalogService classes) {
+    CompositionIndex(CompositionDefinition definition, Map<String, ConfiguredObject> objects, CatalogService classes) {
         if (definition == null) return;
-        Map<String, Slot> slots = new HashMap<>();
-        for (Slot slot : definition.slots()) {
+        Map<String, CompositionSlot> slots = new HashMap<>();
+        for (CompositionSlot slot : definition.slots()) {
             classes.getClass(slot.ownerClass());
             classes.getClass(slot.nodeClass());
             require(slot.name() != null && !slot.name().isBlank() && !slot.name().equals("owner")
@@ -28,7 +29,7 @@ public final class CompositionIndex {
         for (var owner : objects.values()) {
             var assigned = definition.owners().getOrDefault(owner.id(), Map.of());
             require(slots.keySet().containsAll(assigned.keySet()), "Unknown slot on " + owner.id());
-            for (Slot slot : slots.values()) {
+            for (CompositionSlot slot : slots.values()) {
                 var nodes = assigned.getOrDefault(slot.name(), List.of());
                 if (!classes.isInstanceOf(owner.classId(), slot.ownerClass())) {
                     require(!assigned.containsKey(slot.name()), "Invalid slot on " + owner.id());

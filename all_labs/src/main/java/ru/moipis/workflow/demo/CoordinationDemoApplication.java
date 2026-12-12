@@ -1,8 +1,8 @@
 package ru.moipis.workflow.demo;
 
-import ru.moipis.workflow.engine.CoordinationJournal.Entry;
-import ru.moipis.workflow.engine.CoordinationScenario;
-import ru.moipis.workflow.engine.CoordinationSession;
+import ru.moipis.workflow.engine.model.record.CoordinationResult;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.engine.record.CoordinationScenario;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -37,7 +37,7 @@ public final class CoordinationDemoApplication {
                 continue;
             }
             String[] command = line.strip().split("\\s+");
-            CoordinationSession.Result result;
+            CoordinationResult result;
             if (command.length == 3 && command[0].equals("start")) {
                 result = session.start(command[1], command[2]);
             } else if (command.length == 4 && command[0].equals("action")) {
@@ -51,7 +51,7 @@ public final class CoordinationDemoApplication {
         }
     }
 
-    private static void print(Entry entry) {
+    private static void print(JournalEntry entry) {
         String operation = switch (entry.kind()) {
             case START, UPDATE_PARAMETER -> entry.userId();
             case ACTION -> entry.userId() + " " + entry.actionId();

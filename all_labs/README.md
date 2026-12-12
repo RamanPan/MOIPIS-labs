@@ -180,7 +180,7 @@ HTTP-сервер прекращает работу, движок заверша
 ### Запуск из IntelliJ IDEA
 
 - Project SDK — JDK 21.
-- Main class — `ru.moipis.workflow.web.WebApplication`.
+- Main class — `ru.moipis.workflow.old.web.WebApplication`.
 - Working directory — каталог `lab1`.
 - При необходимости Program arguments — `--store demo/my-web/store.json`.
 
@@ -498,7 +498,7 @@ python src/test/browser/dashboard_smoke.py
 mvn compile exec:java
 ```
 
-Без профиля web запускается `ru.moipis.workflow.demo.DemoApplication`.
+Без профиля web запускается `ru.moipis.workflow.old.demo.DemoApplication`.
 Каждый раз создаётся новый `demo/run-<суффикс>/store.json`; старые демонстрации
 и пользовательский файл не перезаписываются. Русский вывод — UTF-8.
 

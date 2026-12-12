@@ -1,20 +1,21 @@
 package ru.moipis.workflow.template;
 
 import ru.moipis.workflow.catalog.CatalogService;
-import ru.moipis.workflow.catalog.model.ObjectClassDefinition;
-import ru.moipis.workflow.catalog.model.RoleDefinition;
-import ru.moipis.workflow.condition.model.ConditionLiteral;
-import ru.moipis.workflow.condition.model.DnfCondition;
-import ru.moipis.workflow.condition.model.PredicateDefinition;
+import ru.moipis.workflow.catalog.model.record.ObjectClassDefinition;
+import ru.moipis.workflow.catalog.model.record.RoleDefinition;
+import ru.moipis.workflow.condition.model.record.ConditionLiteral;
+import ru.moipis.workflow.condition.model.record.DnfCondition;
+import ru.moipis.workflow.condition.model.record.PredicateDefinition;
 import ru.moipis.workflow.repository.Repository;
-import ru.moipis.workflow.repository.model.StoreData;
-import ru.moipis.workflow.statemachine.factory.StateMachineConfiguration;
-import ru.moipis.workflow.template.model.ActionDefinition;
-import ru.moipis.workflow.template.model.EventTransitionDefinition;
-import ru.moipis.workflow.template.model.ProcessTemplate;
-import ru.moipis.workflow.template.model.StateDefinition;
-import ru.moipis.workflow.template.model.TransitionDefinition;
+import ru.moipis.workflow.repository.model.record.StoreData;
+import ru.moipis.workflow.statemachine.factory.record.StateMachineConfiguration;
 import ru.moipis.workflow.template.exception.NoTemplateForClassException;
+import ru.moipis.workflow.template.model.record.ActionDefinition;
+import ru.moipis.workflow.template.model.record.EventTransitionDefinition;
+import ru.moipis.workflow.template.model.record.ProcessTemplate;
+import ru.moipis.workflow.template.model.record.StateDefinition;
+import ru.moipis.workflow.template.model.record.TransitionDefinition;
+import ru.moipis.workflow.template.record.TemplateIndex;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ public final class TemplateCatalogService {
     }
 
     private StoreData prepareTemplateCopy(StoreData store, String sourceId, String targetClassId, String newTemplateId) {
-        Templates loaded = indexTemplates(store);
+        TemplateIndex loaded = indexTemplates(store);
         ProcessTemplate source = findTemplate(loaded, sourceId);
         classes.getClass(targetClassId);
         requireId(newTemplateId, "Template");
@@ -92,7 +93,7 @@ public final class TemplateCatalogService {
         return snapshots(indexTemplates(classes, store, allowAbsentPredicateParameters));
     }
 
-    private static List<ProcessTemplate> snapshots(Templates templates) {
+    private static List<ProcessTemplate> snapshots(TemplateIndex templates) {
         return templates.byId().values().stream().map(TemplateCatalogService::snapshot).toList();
     }
 
@@ -106,15 +107,15 @@ public final class TemplateCatalogService {
                 classes.getEffectiveParameters(classId));
     }
 
-    private Templates loadTemplates() throws IOException {
+    private TemplateIndex loadTemplates() throws IOException {
         return indexTemplates(required(repository.load(), "Store"));
     }
 
-    private Templates indexTemplates(StoreData store) {
+    private TemplateIndex indexTemplates(StoreData store) {
         return indexTemplates(classes, store, allowAbsentPredicateParameters);
     }
 
-    private static Templates indexTemplates(CatalogService classes, StoreData store,
+    private static TemplateIndex indexTemplates(CatalogService classes, StoreData store,
                                             boolean allowAbsentPredicateParameters) {
         Map<String, ProcessTemplate> byId = indexById(store.templates(), ProcessTemplate::id, "Template");
         Set<String> roleIds = indexById(store.roles(), RoleDefinition::id, "Role").keySet();
@@ -125,10 +126,10 @@ public final class TemplateCatalogService {
             }
             validateReferences(classes, template, roleIds, allowAbsentPredicateParameters);
         }
-        return new Templates(byId, byClass);
+        return new TemplateIndex(byId, byClass);
     }
 
-    private static ProcessTemplate findTemplate(Templates templates, String templateId) {
+    private static ProcessTemplate findTemplate(TemplateIndex templates, String templateId) {
         ProcessTemplate template = templates.byId().get(templateId);
         if (template == null) {
             throw new IllegalArgumentException("Unknown template: " + templateId);
@@ -136,7 +137,7 @@ public final class TemplateCatalogService {
         return template;
     }
 
-    private ProcessTemplate resolveTemplate(Templates templates, String classId) {
+    private ProcessTemplate resolveTemplate(TemplateIndex templates, String classId) {
         classes.getClass(classId);
         ProcessTemplate template = findForClass(classes, templates.byClass(), classId);
         if (template == null) {
@@ -302,11 +303,5 @@ public final class TemplateCatalogService {
         }
         return new DnfCondition(condition.groups().stream().map(group -> group.stream()
                 .map(literal -> new ConditionLiteral(literal.predicateId(), literal.negated())).toList()).toList());
-    }
-
-    private record Templates(
-            Map<String, ProcessTemplate> byId,
-            Map<String, ProcessTemplate> byClass
-    ) {
     }
 }

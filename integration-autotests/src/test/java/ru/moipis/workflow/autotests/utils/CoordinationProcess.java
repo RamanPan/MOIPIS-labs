@@ -2,6 +2,7 @@ package ru.moipis.workflow.autotests.utils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ru.moipis.workflow.autotests.utils.record.CoordinationConsoleStep;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -117,7 +118,7 @@ public final class CoordinationProcess implements AutoCloseable {
      * дожидается конца её вывода и возвращает напечатанные строки вместе с записями журнала, которые эта
      * команда добавила.
      */
-    public Step run(String command) throws IOException {
+    public CoordinationConsoleStep run(String command) throws IOException {
         stdin.write(command);
         stdin.newLine();
         stdin.write(END_MARKER_COMMAND);
@@ -144,7 +145,7 @@ public final class CoordinationProcess implements AutoCloseable {
         List<JsonNode> all = journal();
         List<JsonNode> added = List.copyOf(all.subList(journalLinesSeen, all.size()));
         journalLinesSeen = all.size();
-        return new Step(command, List.copyOf(console), added);
+        return new CoordinationConsoleStep(command, List.copyOf(console), added);
     }
 
     /**
@@ -178,20 +179,6 @@ public final class CoordinationProcess implements AutoCloseable {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
-        }
-    }
-
-    /**
-     * Результат одной команды: что она напечатала в консоль и какие записи добавила в журнал. Первая запись
-     * журнала — сама команда, остальные — попытки доставки порождённых ею событий (в порядке создания).
-     */
-    public record Step(String input, List<String> console, List<JsonNode> entries) {
-        public JsonNode command() {
-            return entries.getFirst();
-        }
-
-        public List<JsonNode> deliveries() {
-            return entries.subList(1, entries.size());
         }
     }
 }

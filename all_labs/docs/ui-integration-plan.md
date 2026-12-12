@@ -383,7 +383,7 @@ TemplateCatalogService, DefaultConditionEvaluator и DefaultWorkflowEngine че�
 автоматический reset. Существующий пользовательский `data/store.json` не затрагивать.
 
 Существующий Maven-запуск demo сохранить. Для web предложен отдельный профиль
-`web` с main `ru.moipis.workflow.web.WebApplication` и командой
+`web` с main `ru.moipis.workflow.old.web.WebApplication` и командой
 `mvn -Pweb compile exec:java`. Профиль меняет точку входа, не изолирует зависимости.
 Эта команда пока **проектная**, её работоспособность должна быть проверена после
 реализации. Обычный JAR остаётся без зависимостей; fat JAR сейчас не требуется.

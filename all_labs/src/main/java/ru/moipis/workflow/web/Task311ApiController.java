@@ -5,7 +5,9 @@ import io.javalin.http.Context;
 import ru.moipis.workflow.engine.CoordinationJournal;
 import ru.moipis.workflow.engine.Task311Commands;
 import ru.moipis.workflow.engine.exception.WorkflowException;
-import ru.moipis.workflow.web.dto.ApiError;
+import ru.moipis.workflow.engine.model.record.JournalEntry;
+import ru.moipis.workflow.web.dto.record.ApiError;
+import ru.moipis.workflow.web.record.CommandFailure;
 
 import java.io.IOException;
 import java.util.Map;
@@ -59,7 +61,7 @@ final class Task311ApiController {
      * При отказе возвращает код причины и ID записи журнала.
      */
     private void command(Context ctx) {
-        CoordinationJournal.Entry entry;
+        JournalEntry entry;
         try {
             entry = commands.submit(ctx.body());
         } catch (IOException failure) {
@@ -79,6 +81,4 @@ final class Task311ApiController {
         var entries = commands.journal();
         ctx.json(objectId == null ? entries : entries.stream().filter(entry -> objectId.equals(entry.objectId())).toList());
     }
-
-    private record CommandFailure(int status, String message) { }
 }

@@ -1,6 +1,7 @@
 package ru.moipis.workflow.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ru.moipis.workflow.old.web.WebApplication;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
